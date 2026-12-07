@@ -1,12 +1,9 @@
 const API_BASE = 'api/';
 
 const state = {
-    departments: [],
     specialties: [],
     doctors: [],
-    selectedDepartment: null,
     selectedSpecialty: null,
-    selectedDoctor: null,
     currentUser: null,
     searchQuery: ''
 };
@@ -15,41 +12,22 @@ let pendingScheduleId = null;
 let pendingTime = null;
 
 document.addEventListener('DOMContentLoaded', function() {
-    loadDepartments();
+    if (localStorage.getItem('visionMode') === 'on') {
+        document.body.classList.add('vision-impaired');
+    }
+    
+    loadSpecialties();
     checkAuth();
     setupEventListeners();
 });
 
-async function loadDepartments() {
+async function loadSpecialties() {
     try {
         const response = await fetch(API_BASE + 'doctors.php');
         const data = await response.json();
-        state.departments = data.departments || [];
-        populateDepartmentSelect();
-    } catch (error) {
-        console.error('Ошибка загрузки подразделений:', error);
-    }
-}
-
-function populateDepartmentSelect() {
-    const select = document.getElementById('departmentSelect');
-    if (!select) return;
-    state.departments.forEach(function(dept) {
-        const option = document.createElement('option');
-        option.value = dept;
-        option.textContent = dept;
-        select.appendChild(option);
-    });
-}
-
-async function loadSpecialties(department) {
-    try {
-        const response = await fetch(API_BASE + 'doctors.php?department=' + encodeURIComponent(department));
-        const data = await response.json();
         state.specialties = data.specialties || [];
         populateSpecialtySelect();
-        const specSelector = document.getElementById('specialtySelector');
-        if (specSelector) specSelector.style.display = 'block';
+        loadDoctors('all');
     } catch (error) {
         console.error('Ошибка загрузки специальностей:', error);
     }
@@ -58,7 +36,9 @@ async function loadSpecialties(department) {
 function populateSpecialtySelect() {
     const select = document.getElementById('specialtySelect');
     if (!select) return;
-    select.innerHTML = '<option value="">-- Выберите --</option>';
+    
+    select.innerHTML = '<option value="">-- Все специальности --</option>';
+    
     state.specialties.forEach(function(spec) {
         const option = document.createElement('option');
         option.value = spec;
@@ -67,19 +47,24 @@ function populateSpecialtySelect() {
     });
 }
 
-async function loadDoctors(department, specialty) {
+async function loadDoctors(specialty) {
     try {
-        const response = await fetch(
-            API_BASE + 'doctors.php?department=' + encodeURIComponent(department) + '&specialty=' + encodeURIComponent(specialty)
-        );
+        let url = API_BASE + 'doctors.php?';
+        
+        if (specialty && specialty.trim() !== 'all' && specialty.trim() !== '') {
+            url += 'specialty=' + encodeURIComponent(specialty.trim());
+        } else {
+            url += 'specialty=all';
+        }
+        
+        const response = await fetch(url);
         const data = await response.json();
+        
         state.doctors = data.doctors || [];
         state.searchQuery = '';
         const searchInput = document.getElementById('doctorSearch');
         if (searchInput) searchInput.value = '';
         renderSchedule();
-        const schedSection = document.getElementById('scheduleSection');
-        if (schedSection) schedSection.style.display = 'block';
     } catch (error) {
         console.error('Ошибка загрузки врачей:', error);
     }
@@ -114,14 +99,11 @@ function createDoctorCard(doctor) {
     card.className = 'doctor-card';
     card.dataset.doctorId = doctor.id;
 
-    const stars = '★'.repeat(doctor.rating || 0) + '☆'.repeat(3 - (doctor.rating || 0));
-
     card.innerHTML = '<div class="doctor-card-header">' +
         '<div class="doctor-card-info">' +
             '<div class="doctor-card-name doctor-name-link" data-doctor-id="' + doctor.id + '">' + doctor.full_name_short + '</div>' +
             (doctor.office ? '<div class="doctor-card-office">' + doctor.office + '</div>' : '') +
         '</div>' +
-        '<div class="doctor-card-stars">' + stars + '</div>' +
     '</div>' +
     '<div class="schedule-week"></div>';
 
@@ -148,6 +130,7 @@ function renderWeekSchedule(card, slots, doctorId) {
     slots.forEach(function(slot) { slotsByDate[slot.slot_date] = slot; });
 
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
     const monday = new Date(today);
     const dayOfWeek = today.getDay();
     const diff = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
@@ -156,20 +139,28 @@ function renderWeekSchedule(card, slots, doctorId) {
     for (var i = 0; i < 14; i++) {
         const date = new Date(monday);
         date.setDate(monday.getDate() + i);
-        const dateStr = date.toISOString().split('T')[0];
+        const dateStr = date.getFullYear() + '-' + 
+            String(date.getMonth() + 1).padStart(2, '0') + '-' + 
+            String(date.getDate()).padStart(2, '0');
         const dayName = days[date.getDay() === 0 ? 6 : date.getDay() - 1];
 
         const dayEl = document.createElement('div');
         dayEl.className = 'schedule-day';
 
         const slot = slotsByDate[dateStr];
+        const isPast = date < today;
 
-        if (slot) {
+        if (isPast) {
+            dayEl.classList.add('schedule-day-empty');
+            dayEl.innerHTML = '<div class="schedule-day-date">' + date.getDate() + '.' + String(date.getMonth() + 1).padStart(2, '0') + '</div>' +
+                '<div class="schedule-day-time">' + dayName + '</div>' +
+                '<div class="schedule-day-places">прошедшая</div>';
+        } else if (slot) {
             if (slot.available_places > 0) {
                 dayEl.classList.add('schedule-day-available');
                 dayEl.innerHTML = '<div class="schedule-day-date">' + date.getDate() + '.' + String(date.getMonth() + 1).padStart(2, '0') + '</div>' +
                     '<div class="schedule-day-time">' + dayName + '</div>' +
-                    '<div class="schedule-day-places">' + slot.available_places + ' мест</div>';
+                    '<div class="schedule-day-places">Осталось ' + slot.available_places + ' мест</div>';
                 dayEl.addEventListener('click', function() { handleSlotClick(doctorId, dateStr); });
             } else {
                 dayEl.classList.add('schedule-day-full');
@@ -192,6 +183,16 @@ function handleSlotClick(doctorId, dateStr) {
         openAuthRequiredModal();
         return;
     }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const selectedDate = new Date(dateStr + 'T00:00:00');
+
+    if (selectedDate < today) {
+        alert('Нельзя записаться на прошедшую дату');
+        return;
+    }
+
     openCalendar(doctorId, dateStr);
 }
 
@@ -225,8 +226,11 @@ function openDoctorInfoModal(doctorId) {
             openAuthRequiredModal();
             return;
         }
-        const today = new Date().toISOString().split('T')[0];
-        openCalendar(doctorId, today);
+        const today = new Date();
+        const todayStr = today.getFullYear() + '-' + 
+            String(today.getMonth() + 1).padStart(2, '0') + '-' + 
+            String(today.getDate()).padStart(2, '0');
+        openCalendar(doctorId, todayStr);
     };
 
     modal.classList.add('modal-active');
@@ -262,7 +266,7 @@ function renderCalendar(doctorId, startDate, slots) {
         grid.appendChild(header);
     });
 
-    const date = new Date(startDate);
+    const date = new Date(startDate + 'T00:00:00');
     const year = date.getFullYear();
     const month = date.getMonth();
 
@@ -279,18 +283,28 @@ function renderCalendar(doctorId, startDate, slots) {
     const slotsByDate = {};
     slots.forEach(function(slot) { slotsByDate[slot.slot_date] = slot; });
 
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
     for (var day = 1; day <= lastDay.getDate(); day++) {
         const dayDate = new Date(year, month, day);
-        const dayDateStr = dayDate.toISOString().split('T')[0];
+        const dayDateStr = dayDate.getFullYear() + '-' + 
+            String(dayDate.getMonth() + 1).padStart(2, '0') + '-' + 
+            String(dayDate.getDate()).padStart(2, '0');
         const slot = slotsByDate[dayDateStr];
+        const isPast = dayDate < today;
 
         const dayEl = document.createElement('div');
         dayEl.className = 'calendar-day';
 
-        if (slot) {
+        if (isPast) {
+            dayEl.classList.add('calendar-day-empty');
+            dayEl.innerHTML = '<div class="calendar-day-date">' + day + '</div>' +
+                '<div class="calendar-day-places">прошедшая</div>';
+        } else if (slot) {
             dayEl.classList.add('calendar-day-available');
             dayEl.innerHTML = '<div class="calendar-day-date">' + day + '</div>' +
-                '<div class="calendar-day-places">' + slot.available_places + ' мест</div>';
+                '<div class="calendar-day-places">Осталось ' + slot.available_places + ' мест</div>';
             dayEl.addEventListener('click', function() { openTimeSelection(doctorId, dayDateStr); });
         } else {
             dayEl.classList.add('calendar-day-empty');
@@ -302,6 +316,15 @@ function renderCalendar(doctorId, startDate, slots) {
 }
 
 async function openTimeSelection(doctorId, date) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const selectedDate = new Date(date + 'T00:00:00');
+
+    if (selectedDate < today) {
+        alert('Нельзя записаться на прошедшую дату');
+        return;
+    }
+
     const modal = document.getElementById('timeModal');
     if (!modal) return;
 
@@ -371,6 +394,8 @@ async function bookAppointment(scheduleId, time, patientData) {
         if (data.success) {
             alert('Вы успешно записаны на приём!');
             closeAllModals();
+            // Перерисовываем расписание с актуальным количеством мест
+            renderSchedule();
         } else {
             alert(data.error || 'Ошибка при записи');
         }
@@ -378,7 +403,6 @@ async function bookAppointment(scheduleId, time, patientData) {
         console.error('Ошибка записи:', error);
     }
 }
-
 async function checkAuth() {
     try {
         const response = await fetch(API_BASE + 'auth.php?action=check');
@@ -402,21 +426,37 @@ function updateUserBlock() {
     if (!userBlock) return;
 
     if (state.currentUser && state.currentUser.id) {
-        let cabinetLink = 'cabinet.html';
-        let cabinetText = 'Кабинет';
+        const currentPage = window.location.pathname.split('/').pop();
+        const isDoctorCabinet = (currentPage === 'doctor-cabinet.html');
+        const isPatientCabinet = (currentPage === 'cabinet.html');
 
-        if (state.currentUser.role === 'doctor') {
-            cabinetLink = 'doctor-cabinet.html';
-            cabinetText = 'Мои пациенты';
+        if (isDoctorCabinet) {
+            userBlock.innerHTML = '<span style="margin-right: 1rem;">' + state.currentUser.full_name + '</span>' +
+                '<button class="btn btn-login" id="logoutBtn">Выйти</button>';
+        } else if (isPatientCabinet) {
+            userBlock.innerHTML = '<span style="margin-right: 1rem;">' + state.currentUser.full_name + '</span>' +
+                '<a href="index.php" class="btn btn-login">Главная</a>' +
+                '<a href="contacts.html" class="btn btn-login">Контакты</a>' +
+                '<button class="btn btn-login" id="logoutBtn">Выйти</button>';
+        } else {
+            let cabinetLink = 'cabinet.html';
+            let cabinetText = 'Кабинет';
+
+            if (state.currentUser.role === 'doctor') {
+                cabinetLink = 'doctor-cabinet.html';
+                cabinetText = 'Мои пациенты';
+            }
+
+            userBlock.innerHTML = '<span style="margin-right: 1rem;">' + state.currentUser.full_name + '</span>' +
+                '<a href="' + cabinetLink + '" class="btn btn-login">' + cabinetText + '</a>' +
+                '<a href="contacts.html" class="btn btn-login">Контакты</a>' +
+                '<button class="btn btn-login" id="logoutBtn">Выйти</button>';
         }
-
-        userBlock.innerHTML = '<span style="margin-right: 1rem;">' + state.currentUser.full_name + '</span>' +
-            '<a href="' + cabinetLink + '" class="btn btn-login">' + cabinetText + '</a>' +
-            '<button class="btn btn-login" id="logoutBtn">Выйти</button>';
 
         document.getElementById('logoutBtn').addEventListener('click', logout);
     } else {
-        userBlock.innerHTML = '<button class="btn btn-login" id="loginBtn">Войти</button>';
+        userBlock.innerHTML = '<button class="btn btn-login" id="loginBtn">Войти</button>' +
+            '<a href="contacts.html" class="btn btn-login" style="margin-left: 0.5rem;">Контакты</a>';
         document.getElementById('loginBtn').addEventListener('click', function() {
             window.location.href = 'login.html';
         });
@@ -435,7 +475,7 @@ async function logout() {
 }
 
 function formatDate(dateStr) {
-    const date = new Date(dateStr);
+    const date = new Date(dateStr + 'T00:00:00');
     const options = { day: 'numeric', month: 'long', year: 'numeric' };
     return date.toLocaleDateString('ru-RU', options);
 }
@@ -447,33 +487,12 @@ function closeAllModals() {
 }
 
 function setupEventListeners() {
-    const deptSelect = document.getElementById('departmentSelect');
-    if (deptSelect) {
-        deptSelect.addEventListener('change', function(e) {
-            const dept = e.target.value;
-            if (dept) {
-                state.selectedDepartment = dept;
-                loadSpecialties(dept);
-            } else {
-                const specSelector = document.getElementById('specialtySelector');
-                if (specSelector) specSelector.style.display = 'none';
-                const schedSection = document.getElementById('scheduleSection');
-                if (schedSection) schedSection.style.display = 'none';
-            }
-        });
-    }
-
     const specSelect = document.getElementById('specialtySelect');
     if (specSelect) {
         specSelect.addEventListener('change', function(e) {
-            const spec = e.target.value;
-            if (spec && state.selectedDepartment) {
-                state.selectedSpecialty = spec;
-                loadDoctors(state.selectedDepartment, spec);
-            } else {
-                const schedSection = document.getElementById('scheduleSection');
-                if (schedSection) schedSection.style.display = 'none';
-            }
+            const spec = e.target.value || 'all';
+            state.selectedSpecialty = spec;
+            loadDoctors(spec);
         });
     }
 
@@ -494,6 +513,11 @@ function setupEventListeners() {
     if (visionToggle) {
         visionToggle.addEventListener('click', function() {
             document.body.classList.toggle('vision-impaired');
+            if (document.body.classList.contains('vision-impaired')) {
+                localStorage.setItem('visionMode', 'on');
+            } else {
+                localStorage.setItem('visionMode', 'off');
+            }
         });
     }
 
