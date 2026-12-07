@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Электронная регистратура — Белоярская районная больница</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Шапка -->
+    <header class="header">
+        <div class="header__logo">
+            <svg class="logo" viewBox="0 0 200 60" xmlns="http://www.w3.org/2000/svg">
+                <path d="M10 40 L30 10 L50 40" fill="none" stroke="#2ecc71" stroke-width="4"/>
+                <path d="M30 10 L50 40 L70 10" fill="none" stroke="#3498db" stroke-width="4"/>
+                <rect x="35" y="20" width="10" height="20" fill="#e74c3c"/>
+                <rect x="30" y="25" width="20" height="10" fill="#e74c3c"/>
+                <text x="80" y="35" font-family="Arial" font-size="14" font-weight="bold" fill="#e74c3c">БЕЛОЯРСКАЯ</text>
+                <text x="80" y="50" font-family="Arial" font-size="14" font-weight="bold" fill="#e74c3c">РАЙОННАЯ БОЛЬНИЦА</text>
+            </svg>
+        </div>
+        <h1 class="header__title">Электронная регистратура</h1>
+        <div class="header__actions">
+            <button class="btn btn--vision" id="visionToggle" title="Версия для слабовидящих">👁</button>
+            <div class="header__user" id="userBlock">
+                <button class="btn btn--login" id="loginBtn">Войти</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Основной контент -->
+    <main class="main">
+        <!-- Выбор подразделения -->
+        <section class="selector" id="departmentSelector">
+            <h2 class="selector__title">Выберите подразделение</h2>
+            <select class="selector__dropdown" id="departmentSelect">
+                <option value="">-- Выберите --</option>
+            </select>
+        </section>
+
+        <!-- Выбор специальности -->
+        <section class="selector" id="specialtySelector" style="display: none;">
+            <h2 class="selector__title">Выберите специальность</h2>
+            <select class="selector__dropdown" id="specialtySelect">
+                <option value="">-- Выберите --</option>
+            </select>
+        </section>
+
+        <!-- Список врачей и расписание -->
+        <section class="schedule" id="scheduleSection" style="display: none;">
+            <h2 class="schedule__title">Расписание приёма</h2>
+            <div class="schedule__grid" id="scheduleGrid">
+                <!-- Здесь будут карточки врачей -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Модальное окно: календарь -->
+    <div class="modal" id="calendarModal">
+        <div class="modal__content">
+            <button class="modal__close" id="calendarClose">✕</button>
+            <h3 class="modal__title" id="calendarDoctorName"></h3>
+            <p class="modal__subtitle" id="calendarDoctorInfo"></p>
+            <div class="calendar" id="calendarGrid">
+                <!-- Календарь на месяц -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно: выбор времени -->
+    <div class="modal" id="timeModal">
+        <div class="modal__content">
+            <button class="modal__close" id="timeClose">✕</button>
+            <h3 class="modal__title" id="timeDoctorName"></h3>
+            <p class="modal__subtitle" id="timeDate"></p>
+            <h4 class="time__title">Выберите время</h4>
+            <div class="time__grid" id="timeGrid">
+                <!-- Слоты времени -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно: вход -->
+    <div class="modal" id="loginModal">
+        <div class="modal__content modal--small">
+            <button class="modal__close" id="loginClose">✕</button>
+            <h3 class="modal__title">Вход в систему</h3>
+            <form class="form" id="loginForm">
+                <div class="form__group">
+                    <label class="form__label">Полис ОМС или email</label>
+                    <input type="text" class="form__input" id="loginInput" required>
+                </div>
+                <div class="form__group">
+                    <label class="form__label">Пароль</label>
+                    <input type="password" class="form__input" id="loginPassword" required>
+                </div>
+                <button type="submit" class="btn btn--primary">Войти</button>
+                <p class="form__hint">Нет аккаунта? <a href="register.html">Зарегистрироваться</a></p>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
