@@ -8,7 +8,7 @@ if ($method === 'GET' && $action === 'my') {
     $user_id = requireAuth();
 
     $stmt = $pdo->prepare(
-        "SELECT a.id, a.status, a.created_at,
+        "SELECT a.id, a.status, a.created_at, a.parent_id,
                 s.slot_date, s.time_start, s.time_end,
                 d.full_name_short, d.specialty, d.department, d.office,
                 u.full_name AS booked_for_name
@@ -16,10 +16,10 @@ if ($method === 'GET' && $action === 'my') {
          JOIN schedule s ON a.schedule_id = s.id
          JOIN doctors d ON s.doctor_id = d.id
          JOIN users u ON a.user_id = u.id
-         WHERE a.user_id = ?
+         WHERE a.user_id = ? OR a.parent_id = ?
          ORDER BY s.slot_date DESC, s.time_start DESC"
     );
-    $stmt->execute([$user_id]);
+    $stmt->execute([$user_id, $user_id]);
     $appointments = $stmt->fetchAll();
 
     respond(['appointments' => $appointments]);
@@ -45,7 +45,8 @@ if ($method === 'POST' && $action === 'create') {
         respond(['error' => 'Слот не найден'], 404);
     }
 
-    if ($slot['slot_date'] < date('Y-m-d')) {
+    $today = date('Y-m-d', strtotime('-1 day'));
+    if ($slot['slot_date'] < $today) {
         respond(['error' => 'Нельзя записаться на прошедшую дату'], 400);
     }
 
@@ -58,6 +59,8 @@ if ($method === 'POST' && $action === 'create') {
     }
 
     $actual_user_id = $user_id;
+    $parent_id = null;
+    
     if ($child_full_name && $child_oms) {
         if (!preg_match('/^\d{16}$/', $child_oms)) {
             respond(['error' => 'Полис ребёнка должен содержать 16 цифр'], 400);
@@ -75,6 +78,7 @@ if ($method === 'POST' && $action === 'create') {
             $stmt3->execute([$child_full_name, $child_oms, $hash]);
             $actual_user_id = $pdo->lastInsertId();
         }
+        $parent_id = $user_id;
     }
 
     $stmt4 = $pdo->prepare("SELECT id FROM appointments WHERE user_id = ? AND schedule_id = ? AND status = 'записан'");
@@ -83,8 +87,8 @@ if ($method === 'POST' && $action === 'create') {
         respond(['error' => 'Этот пациент уже записан на этот слот'], 409);
     }
 
-    $stmt5 = $pdo->prepare("INSERT INTO appointments (user_id, schedule_id, status) VALUES (?, ?, 'записан')");
-    $stmt5->execute([$actual_user_id, $schedule_id]);
+    $stmt5 = $pdo->prepare("INSERT INTO appointments (user_id, schedule_id, parent_id, status) VALUES (?, ?, ?, 'записан')");
+    $stmt5->execute([$actual_user_id, $schedule_id, $parent_id]);
 
     respond(['success' => true, 'appointment_id' => $pdo->lastInsertId()], 201);
 }
@@ -99,8 +103,8 @@ if ($method === 'POST' && $action === 'cancel') {
         respond(['error' => 'Не указана запись'], 400);
     }
 
-    $stmt = $pdo->prepare("SELECT id, status FROM appointments WHERE id = ? AND user_id = ?");
-    $stmt->execute([$appointment_id, $user_id]);
+    $stmt = $pdo->prepare("SELECT id, status FROM appointments WHERE id = ? AND (user_id = ? OR parent_id = ?)");
+    $stmt->execute([$appointment_id, $user_id, $user_id]);
     $appointment = $stmt->fetch();
 
     if (!$appointment) {

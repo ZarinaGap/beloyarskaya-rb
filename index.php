@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Электронная регистратура — Белоярская районная больница</title>
+    <title>Стоматология — Белоярская районная больница</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -11,7 +11,7 @@
         <div class="header-logo">
             <img src="assets/logo.png" alt="Белоярская районная больница" class="logo">
         </div>
-        <h1 class="header-title">Электронная регистратура</h1>
+        <h1 class="header-title">Стоматология</h1>
         <div class="header-actions">
             <button class="btn btn-vision" id="visionToggle" title="Версия для слабовидящих">👁</button>
             <div class="header-user" id="userBlock">
@@ -21,22 +21,15 @@
     </header>
 
     <main class="main">
-        <section class="selector" id="departmentSelector">
-            <h2 class="selector-title">Выберите подразделение</h2>
-            <select class="selector-dropdown" id="departmentSelect">
-                <option value="">-- Выберите --</option>
-            </select>
-        </section>
-
-        <section class="selector" id="specialtySelector" style="display: none;">
+        <section class="selector" id="specialtySelector">
             <h2 class="selector-title">Выберите специальность</h2>
             <select class="selector-dropdown" id="specialtySelect">
-                <option value="">-- Выберите --</option>
+                <option value="">-- Все специальности --</option>
             </select>
         </section>
 
-        <section class="schedule" id="scheduleSection" style="display: none;">
-            <h2 class="schedule-title">Расписание приёма</h2>
+        <section class="schedule" id="scheduleSection">
+            <h2 class="schedule-title">Врачи-стоматологи</h2>
             <input type="text" class="form-input search-input" id="doctorSearch" placeholder="Поиск врача по фамилии...">
             <div class="schedule-grid" id="scheduleGrid"></div>
             <div class="legend">

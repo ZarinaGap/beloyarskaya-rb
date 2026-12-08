@@ -3,33 +3,34 @@ require_once 'config.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 
-if ($method === 'GET' && !isset($_GET['department'])) {
-    $stmt = $pdo->query("SELECT DISTINCT department FROM doctors ORDER BY department");
-    $departments = $stmt->fetchAll(PDO::FETCH_COLUMN);
-    respond(['departments' => $departments]);
-}
-
-if ($method === 'GET' && isset($_GET['department']) && !isset($_GET['specialty'])) {
-    $dept = $_GET['department'];
-    $stmt = $pdo->prepare("SELECT DISTINCT specialty FROM doctors WHERE department = ? ORDER BY specialty");
-    $stmt->execute([$dept]);
+if ($method === 'GET' && !isset($_GET['specialty'])) {
+    $stmt = $pdo->query("SELECT DISTINCT TRIM(specialty) AS specialty FROM doctors WHERE department = 'Стоматология' ORDER BY specialty");
     $specialties = $stmt->fetchAll(PDO::FETCH_COLUMN);
     respond(['specialties' => $specialties]);
 }
 
-if ($method === 'GET' && isset($_GET['department']) && isset($_GET['specialty'])) {
-    $dept = $_GET['department'];
-    $spec = $_GET['specialty'];
-
-    $stmt = $pdo->prepare(
-        "SELECT id, full_name_short, full_name_long, category, office, registry_phone, rating
-         FROM doctors 
-         WHERE department = ? AND specialty = ?
-         ORDER BY full_name_short"
-    );
-    $stmt->execute([$dept, $spec]);
+if ($method === 'GET' && isset($_GET['specialty'])) {
+    $spec = trim($_GET['specialty']);
+    
+    if ($spec === 'all' || $spec === '') {
+        $stmt = $pdo->prepare(
+            "SELECT id, full_name_short, full_name_long, TRIM(specialty) AS specialty, department, category, office, registry_phone, rating
+             FROM doctors 
+             WHERE department = 'Стоматология'
+             ORDER BY full_name_short"
+        );
+        $stmt->execute();
+    } else {
+        $stmt = $pdo->prepare(
+            "SELECT id, full_name_short, full_name_long, TRIM(specialty) AS specialty, department, category, office, registry_phone, rating
+             FROM doctors 
+             WHERE department = 'Стоматология' AND TRIM(specialty) = ?
+             ORDER BY full_name_short"
+        );
+        $stmt->execute([$spec]);
+    }
+    
     $doctors = $stmt->fetchAll();
-
     respond(['doctors' => $doctors]);
 }
 
