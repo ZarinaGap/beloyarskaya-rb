@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Личный кабинет — Электронная регистратура</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="header-logo">
+            <img src="assets/logo.png" alt="Белоярская районная больница" class="logo">
+        </div>
+        <h1 class="header-title">Личный кабинет</h1>
+        <div class="header-actions">
+            <button class="btn btn-vision" id="visionToggle" title="Версия для слабовидящих">👁</button>
+            <div class="header-user" id="userBlock">
+                <button class="btn btn-login" id="loginBtn">Войти</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <section class="schedule" id="appointmentsSection">
+            <h2 class="schedule-title">Мои записи</h2>
+            <div class="schedule-grid" id="appointmentsGrid">
+                <p style="text-align: center; color: var(--text-light);">Загрузка...</p>
+            </div>
+        </section>
+    </main>
+
+    <div class="modal" id="cancelConfirmModal">
+        <div class="modal-content modal-small">
+            <button class="modal-close" id="cancelConfirmClose">✕</button>
+            <h3 class="modal-title">Подтверждение отмены</h3>
+            <p class="modal-subtitle" id="cancelConfirmText">Вы уверены, что хотите отменить запись?</p>
+            <div class="auth-buttons">
+                <button class="btn btn-primary" id="confirmCancelBtn" style="background: var(--accent);">Да, отменить</button>
+                <button class="btn btn-login" id="cancelCancelBtn">Нет, оставить</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        var pendingCancelId = null;
+
+        async function loadAppointments() {
+            try {
+                const response = await fetch('api/appointments.php?action=my');
+                const data = await response.json();
+
+                const grid = document.getElementById('appointmentsGrid');
+
+                if (!data.appointments || data.appointments.length === 0) {
+                    grid.innerHTML = '<p style="text-align: center; color: var(--text-light);">У вас нет записей</p>';
+                    return;
+                }
+
+                var currentUserName = state.currentUser ? state.currentUser.full_name : '';
+
+                grid.innerHTML = '';
+                data.appointments.forEach(function(apt) {
+                    var card = document.createElement('div');
+                    card.className = 'doctor-card';
+
+                    var statusClass = apt.status === 'записан' ? 'status-booked' : 'status-cancelled';
+
+                    var isChild = apt.booked_for_name &&
+                                  currentUserName &&
+                                  apt.booked_for_name !== currentUserName;
+
+                    card.innerHTML = '<div class="doctor-card-header">' +
+                        '<div>' +
+                            '<div class="doctor-card-name">' + apt.full_name_short + '</div>' +
+                            '<div class="doctor-card-category">' + apt.specialty + ' • ' + apt.department + '</div>' +
+                            (apt.office ? '<div class="doctor-card-office">' + apt.office + '</div>' : '') +
+                            (isChild ? '<div class="doctor-card-office" style="color: var(--secondary);">Запись на: ' + apt.booked_for_name + '</div>' : '') +
+                        '</div>' +
+                        '<div class="' + statusClass + ' status-badge">' + apt.status + '</div>' +
+                    '</div>' +
+                    '<div class="appointment-info">' +
+                        apt.slot_date + ' &nbsp; ' + apt.time_start + ' – ' + apt.time_end +
+                    '</div>' +
+                    (apt.status === 'записан' ? '<button class="btn btn-primary cancel-btn" style="margin-top: 1rem; background: var(--accent);" data-id="' + apt.id + '">Отменить запись</button>' : '');
+
+                    grid.appendChild(card);
+                });
+
+                document.querySelectorAll('.cancel-btn').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        pendingCancelId = parseInt(this.dataset.id);
+                        var apt = data.appointments.find(function(a) { return a.id === pendingCancelId; });
+                        document.getElementById('cancelConfirmText').textContent = 'Отменить запись к ' + apt.full_name_short + ' на ' + apt.slot_date + ' в ' + apt.time_start + '?';
+                        document.getElementById('cancelConfirmModal').classList.add('modal-active');
+                    });
+                });
+            } catch (error) {
+                console.error('Ошибка загрузки записей:', error);
+            }
+        }
+
+        async function doCancel() {
+            if (!pendingCancelId) return;
+
+            try {
+                const response = await fetch('api/appointments.php?action=cancel', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ appointment_id: pendingCancelId })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('Запись отменена');
+                    closeAllModals();
+                    loadAppointments();
+                } else {
+                    alert(data.error);
+                }
+            } catch (error) {
+                console.error('Ошибка отмены:', error);
+            }
+        }
+
+        document.getElementById('confirmCancelBtn').addEventListener('click', doCancel);
+        document.getElementById('cancelCancelBtn').addEventListener('click', closeAllModals);
+        document.getElementById('cancelConfirmClose').addEventListener('click', closeAllModals);
+
+        document.getElementById('visionToggle').addEventListener('click', function() {
+            document.body.classList.toggle('vision-impaired');
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            checkAuth();
+            setTimeout(loadAppointments, 500);
+        });
+    </script>
+</body>
+</html>

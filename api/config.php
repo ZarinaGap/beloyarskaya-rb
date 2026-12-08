@@ -1,5 +1,4 @@
 <?php
-
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
@@ -29,14 +28,12 @@ try {
     exit;
 }
 
-// Вспомогательная функция: ответ JSON
 function respond($data, $code = 200) {
     http_response_code($code);
     echo json_encode($data, JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-// Проверка авторизации
 function requireAuth() {
     if (!isset($_SESSION['user_id'])) {
         respond(['error' => 'Необходимо войти в систему'], 401);

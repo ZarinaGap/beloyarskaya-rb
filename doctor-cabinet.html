@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Кабинет врача — Электронная регистратура</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="header-logo">
+            <img src="assets/logo.png" alt="Белоярская районная больница" class="logo">
+        </div>
+        <h1 class="header-title">Кабинет врача</h1>
+        <div class="header-actions">
+            <button class="btn btn-vision" id="visionToggle" title="Версия для слабовидящих">👁</button>
+            <div class="header-user" id="userBlock">
+                <button class="btn btn-login" id="loginBtn">Войти</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <section class="schedule" id="doctorScheduleSection">
+            <h2 class="schedule-title">Записи на приём</h2>
+            <div class="filter-block">
+                <label class="form-label">Фильтр по дате:</label>
+                <input type="date" class="form-input" id="filterDate">
+            </div>
+            <div class="schedule-grid" id="doctorAppointmentsGrid">
+                <p style="text-align: center; color: var(--text-light);">Загрузка...</p>
+            </div>
+        </section>
+    </main>
+
+    <script src="js/app.js"></script>
+    <script>
+        let allAppointments = [];
+
+        async function loadDoctorAppointments() {
+            try {
+                const response = await fetch('api/doctor-appointments.php');
+                const data = await response.json();
+
+                if (data.error) {
+                    document.getElementById('doctorAppointmentsGrid').innerHTML = 
+                        `<p style="color: var(--accent);">${data.error}</p>`;
+                    return;
+                }
+
+                allAppointments = data.appointments || [];
+                renderDoctorAppointments(allAppointments);
+            } catch (error) {
+                console.error('Ошибка загрузки:', error);
+            }
+        }
+
+        function renderDoctorAppointments(appointments) {
+            const grid = document.getElementById('doctorAppointmentsGrid');
+
+            if (appointments.length === 0) {
+                grid.innerHTML = '<p style="text-align: center; color: var(--text-light);">Нет записей</p>';
+                return;
+            }
+
+            grid.innerHTML = '';
+            appointments.forEach(apt => {
+                const card = document.createElement('div');
+                card.className = 'doctor-card';
+
+                const statusClass = apt.status === 'записан' ? 'status-booked' : 'status-cancelled';
+
+                card.innerHTML = `
+                    <div class="doctor-card-header">
+                        <div>
+                            <div class="doctor-card-name">${apt.patient_name}</div>
+                            <div class="doctor-card-category">Полис: ${apt.oms_number}</div>
+                            ${apt.phone ? `<div class="doctor-card-office">Тел: ${apt.phone}</div>` : ''}
+                        </div>
+                        <div class="${statusClass} status-badge">${apt.status}</div>
+                    </div>
+                    <div class="appointment-info">
+                        📅 ${apt.slot_date} &nbsp; 🕐 ${apt.time_start} – ${apt.time_end}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        document.getElementById('filterDate').addEventListener('change', (e) => {
+            const date = e.target.value;
+            if (!date) {
+                renderDoctorAppointments(allAppointments);
+                return;
+            }
+            const filtered = allAppointments.filter(apt => apt.slot_date === date);
+            renderDoctorAppointments(filtered);
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            checkAuth();
+            setupEventListeners();
+
+            setTimeout(() => {
+                if (state.currentUser && state.currentUser.role === 'doctor') {
+                    loadDoctorAppointments();
+                } else {
+                    window.location.href = 'index.php';
+                }
+            }, 500);
+        });
+    </script>
+</body>
+</html>

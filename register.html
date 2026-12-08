@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Регистрация — Электронная регистратура</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="header-logo">
+            <img src="assets/logo.png" alt="Белоярская районная больница" class="logo">
+        </div>
+        <h1 class="header-title">Электронная регистратура</h1>
+        <div class="header-actions">
+            <button class="btn btn-vision" id="visionToggle" title="Версия для слабовидящих">👁</button>
+        </div>
+    </header>
+
+    <main class="main">
+        <section class="selector selector-medium">
+            <h2 class="selector-title">Регистрация</h2>
+            <form class="form" id="registerForm">
+                <div class="form-group">
+                    <label class="form-label">ФИО</label>
+                    <input type="text" class="form-input" id="regFullName" required>
+                    <span class="form-error" id="errFullName"></span>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Дата рождения</label>
+                    <input type="date" class="form-input" id="regBirthDate" required>
+                    <span class="form-error" id="errBirthDate"></span>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Полис ОМС (16 цифр) <span class="info-icon" title="Полис ОМС указан на вашей страховой карте. Формат: 16 цифр без пробелов">i</span></label>
+                    <input type="text" class="form-input" id="regOms" maxlength="16" placeholder="1234567890123456" required>
+                    <span class="form-error" id="errOms"></span>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Телефон</label>
+                    <input type="tel" class="form-input" id="regPhone" placeholder="+7 (___) ___-__-__" required>
+                    <span class="form-error" id="errPhone"></span>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <input type="email" class="form-input" id="regEmail" required>
+                    <span class="form-error" id="errEmail"></span>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Пароль (мин. 6 символов)</label>
+                    <div class="password-wrapper">
+                        <input type="password" class="form-input" id="regPassword" required>
+                        <button type="button" class="password-toggle" id="toggleRegPassword">👁</button>
+                    </div>
+                    <span class="form-error" id="errPassword"></span>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Зарегистрироваться</button>
+                <p class="form-hint">Уже есть аккаунт? <a href="login.html">Войти</a></p>
+                <p class="form-hint"><a href="index.php">← Вернуться на главную</a></p>
+            </form>
+        </section>
+    </main>
+
+    <script>
+        var birthDateInput = document.getElementById('regBirthDate');
+        var today = new Date();
+        var maxDate = new Date(today.getFullYear() - 6, today.getMonth(), today.getDate());
+        birthDateInput.max = maxDate.toISOString().split('T')[0];
+        birthDateInput.min = '1920-01-01';
+
+        birthDateInput.addEventListener('change', function(e) {
+            var err = document.getElementById('errBirthDate');
+            var selected = new Date(e.target.value);
+            var age = (today - selected) / (365.25 * 24 * 60 * 60 * 1000);
+            if (age < 6) {
+                err.textContent = 'Минимальный возраст — 6 лет';
+                e.target.classList.add('form-input-error');
+            } else {
+                err.textContent = '';
+                e.target.classList.remove('form-input-error');
+            }
+        });
+
+        document.getElementById('toggleRegPassword').addEventListener('click', function() {
+            var pwd = document.getElementById('regPassword');
+            pwd.type = pwd.type === 'password' ? 'text' : 'password';
+            document.getElementById('toggleRegPassword').textContent = pwd.type === 'password' ? '👁' : '🙈';
+        });
+
+        document.getElementById('regFullName').addEventListener('input', function(e) {
+            var err = document.getElementById('errFullName');
+            if (e.target.value && !/^[А-Яа-яЁё\s\-]+$/u.test(e.target.value)) {
+                err.textContent = 'Только буквы кириллицы';
+                e.target.classList.add('form-input-error');
+            } else {
+                err.textContent = '';
+                e.target.classList.remove('form-input-error');
+            }
+        });
+
+        document.getElementById('regOms').addEventListener('input', function(e) {
+            e.target.value = e.target.value.replace(/\D/g, '').slice(0, 16);
+            var err = document.getElementById('errOms');
+            if (e.target.value.length > 0 && e.target.value.length < 16) {
+                err.textContent = 'Введено ' + e.target.value.length + ' из 16 цифр';
+                e.target.classList.add('form-input-error');
+            } else {
+                err.textContent = '';
+                e.target.classList.remove('form-input-error');
+            }
+        });
+
+        document.getElementById('regPhone').addEventListener('input', function(e) {
+            var val = e.target.value.replace(/\D/g, '');
+            if (val.length > 0) {
+                if (val[0] === '7' || val[0] === '8') val = val.substring(1);
+                var formatted = '+7';
+                if (val.length > 0) formatted += ' (' + val.substring(0, 3);
+                if (val.length >= 3) formatted += ') ' + val.substring(3, 6);
+                if (val.length >= 6) formatted += '-' + val.substring(6, 8);
+                if (val.length >= 8) formatted += '-' + val.substring(8, 10);
+                e.target.value = formatted;
+            }
+            var err = document.getElementById('errPhone');
+            var digits = e.target.value.replace(/\D/g, '');
+            if (e.target.value && digits.length < 11) {
+                err.textContent = 'Введите полный номер телефона';
+                e.target.classList.add('form-input-error');
+            } else {
+                err.textContent = '';
+                e.target.classList.remove('form-input-error');
+            }
+        });
+
+        document.getElementById('regEmail').addEventListener('input', function(e) {
+            var err = document.getElementById('errEmail');
+            if (e.target.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.target.value)) {
+                err.textContent = 'Некорректный email';
+                e.target.classList.add('form-input-error');
+            } else {
+                err.textContent = '';
+                e.target.classList.remove('form-input-error');
+            }
+        });
+
+        document.getElementById('regPassword').addEventListener('input', function(e) {
+            var err = document.getElementById('errPassword');
+            if (e.target.value && e.target.value.length < 6) {
+                err.textContent = 'Минимум 6 символов (введено ' + e.target.value.length + ')';
+                e.target.classList.add('form-input-error');
+            } else {
+                err.textContent = '';
+                e.target.classList.remove('form-input-error');
+            }
+        });
+
+        document.getElementById('registerForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            var fullName = document.getElementById('regFullName').value;
+            var birthDate = document.getElementById('regBirthDate').value;
+            var oms = document.getElementById('regOms').value;
+            var phone = document.getElementById('regPhone').value;
+            var email = document.getElementById('regEmail').value;
+            var password = document.getElementById('regPassword').value;
+
+            if (!/^[А-Яа-яЁё\s\-]+$/u.test(fullName)) {
+                alert('ФИО должно содержать только буквы кириллицы');
+                return;
+            }
+            if (oms.length !== 16) {
+                alert('Полис ОМС должен содержать ровно 16 цифр');
+                return;
+            }
+            var phoneDigits = phone.replace(/\D/g, '');
+            if (phoneDigits.length !== 11) {
+                alert('Введите полный номер телефона');
+                return;
+            }
+
+            fetch('api/auth.php?action=register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    full_name: fullName,
+                    birth_date: birthDate,
+                    oms_number: oms,
+                    phone: phone,
+                    email: email,
+                    password: password
+                })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.success) {
+                    alert('Регистрация успешна! Добро пожаловать, ' + data.user.full_name);
+                    window.location.href = 'index.php';
+                } else {
+                    alert(data.error);
+                }
+            })
+            .catch(function(err) {
+                console.error(err);
+                alert('Ошибка соединения с сервером');
+            });
+        });
+
+        document.getElementById('visionToggle').addEventListener('click', function() {
+            document.body.classList.toggle('vision-impaired');
+        });
+    </script>
+</body>
+</html>

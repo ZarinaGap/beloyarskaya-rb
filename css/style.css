@@ -1,0 +1,835 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+    --primary: #2ecc71;
+    --secondary: #3498db;
+    --accent: #e74c3c;
+    --bg: #f5f7fa;
+    --card-bg: #ffffff;
+    --text: #2c3e50;
+    --text-light: #7f8c8d;
+    --border: #dce1e6;
+    --shadow: 0 4px 12px rgba(0,0,0,0.08);
+    --shadow-hover: 0 8px 24px rgba(0,0,0,0.12);
+    --radius: 20px;
+}
+
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+}
+
+.header {
+    background: var(--card-bg);
+    padding: 1rem 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: var(--shadow);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.header-logo { flex: 0 0 auto; }
+.logo { max-height: 60px; width: auto; }
+
+.header-title {
+    flex: 1;
+    text-align: center;
+    font-size: 1.5rem;
+    color: var(--secondary);
+}
+
+.header-actions {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+}
+
+.header-user {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.btn {
+    padding: 0.6rem 1.2rem;
+    border: none;
+    border-radius: 10px;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-weight: 500;
+    text-decoration: none;
+    display: inline-block;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, var(--secondary), var(--primary));
+    color: white;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(52,152,219,0.3);
+}
+
+.btn-login {
+    background: var(--secondary);
+    color: white;
+}
+
+.btn-login:hover {
+    background: #2980b9;
+    transform: translateY(-2px);
+}
+
+.btn-vision {
+    background: var(--bg);
+    border: 2px solid var(--border);
+    font-size: 1.2rem;
+    padding: 0.5rem 0.8rem;
+}
+
+.btn-vision:hover { background: var(--border); }
+
+.btn-full { width: 100%; }
+
+.selector {
+    max-width: 800px;
+    margin: 2rem auto;
+    padding: 2rem;
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    transition: all 0.3s ease;
+}
+
+.selector:hover {
+    box-shadow: var(--shadow-hover);
+    transform: translateY(-4px);
+}
+
+.selector-narrow {
+    max-width: 400px;
+    margin: 3rem auto;
+}
+
+.selector-medium {
+    max-width: 500px;
+    margin: 3rem auto;
+}
+
+.selector-title {
+    font-size: 1.3rem;
+    margin-bottom: 1rem;
+    color: var(--secondary);
+}
+
+.selector-dropdown {
+    width: 100%;
+    padding: 0.8rem;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    font-size: 1rem;
+    transition: border-color 0.3s ease;
+}
+
+.selector-dropdown:focus {
+    outline: none;
+    border-color: var(--secondary);
+}
+
+.schedule {
+    max-width: 1200px;
+    margin: 2rem auto;
+    padding: 2rem;
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.schedule-title {
+    font-size: 1.5rem;
+    margin-bottom: 2rem;
+    color: var(--secondary);
+}
+
+.schedule-grid { display: grid; gap: 1.5rem; }
+
+.doctor-card {
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    transition: all 0.3s ease;
+}
+
+.doctor-card:hover {
+    border-color: var(--secondary);
+    box-shadow: var(--shadow-hover);
+}
+
+.doctor-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.doctor-card-name {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.doctor-card-category {
+    font-size: 0.9rem;
+    color: var(--text-light);
+}
+
+.doctor-card-stars {
+    color: #f39c12;
+    font-size: 1.1rem;
+}
+
+.doctor-card-office {
+    font-size: 0.9rem;
+    color: var(--text-light);
+    margin-top: 0.5rem;
+}
+
+.schedule-week {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.schedule-day {
+    text-align: center;
+    padding: 0.8rem;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.schedule-day-available {
+    background: var(--primary);
+    color: white;
+}
+
+.schedule-day-available:hover {
+    background: #27ae60;
+    transform: scale(1.05);
+}
+
+.schedule-day-full {
+    background: var(--border);
+    color: var(--text-light);
+    cursor: not-allowed;
+}
+
+.schedule-day-empty {
+    background: var(--bg);
+    color: var(--text-light);
+}
+
+.schedule-day-date {
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.schedule-day-time {
+    font-size: 0.75rem;
+    margin-top: 0.3rem;
+}
+
+.schedule-day-places {
+    font-size: 0.7rem;
+    margin-top: 0.2rem;
+}
+
+.modal {
+    display: none;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(8px);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+}
+
+.modal-active { display: flex; }
+
+.modal-content {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    padding: 2rem;
+    max-width: 800px;
+    width: 90%;
+    max-height: 90vh;
+    overflow-y: auto;
+    position: relative;
+    animation: modalSlideIn 0.3s ease;
+}
+
+.modal-small { max-width: 400px; }
+
+@keyframes modalSlideIn {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.modal-close {
+    position: absolute;
+    top: 1rem; right: 1rem;
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+    color: var(--text-light);
+    transition: color 0.3s ease;
+}
+
+.modal-close:hover { color: var(--accent); }
+
+.modal-title {
+    font-size: 1.4rem;
+    margin-bottom: 0.5rem;
+    color: var(--text);
+}
+
+.modal-subtitle {
+    font-size: 1rem;
+    color: var(--text-light);
+    margin-bottom: 2rem;
+}
+
+.calendar {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.calendar-day-header {
+    text-align: center;
+    font-weight: 600;
+    padding: 0.5rem;
+    color: var(--text-light);
+}
+
+.calendar-day {
+    text-align: center;
+    padding: 0.8rem;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    min-height: 80px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.calendar-day-available {
+    background: var(--primary);
+    color: white;
+}
+
+.calendar-day-available:hover {
+    background: #27ae60;
+    transform: scale(1.05);
+}
+
+.calendar-day-full {
+    background: var(--border);
+    color: var(--text-light);
+    cursor: not-allowed;
+}
+
+.calendar-day-empty { background: var(--bg); }
+
+.calendar-day-date {
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.time-title {
+    font-size: 1.2rem;
+    margin-bottom: 1rem;
+    color: var(--secondary);
+}
+
+.time-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 0.8rem;
+}
+
+.time-slot {
+    padding: 0.8rem;
+    background: var(--primary);
+    color: white;
+    border-radius: 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-weight: 500;
+}
+
+.time-slot:hover {
+    background: #27ae60;
+    transform: scale(1.05);
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.form-label {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text);
+}
+
+.form-input {
+    padding: 0.8rem;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    font-size: 1rem;
+    transition: border-color 0.3s ease;
+}
+
+.form-input:focus {
+    outline: none;
+    border-color: var(--secondary);
+}
+
+.form-input-error { border-color: var(--accent); }
+
+.form-error {
+    color: var(--accent);
+    font-size: 0.85rem;
+}
+
+.form-hint {
+    text-align: center;
+    color: var(--text-light);
+    font-size: 0.9rem;
+}
+
+.form-hint a {
+    color: var(--secondary);
+    text-decoration: none;
+}
+
+.form-hint a:hover { text-decoration: underline; }
+
+.password-wrapper {
+    position: relative;
+}
+
+.password-wrapper .form-input {
+    padding-right: 3rem;
+}
+
+.password-toggle {
+    position: absolute;
+    right: 0.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1.2rem;
+}
+
+.info-icon {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--secondary);
+    color: white;
+    text-align: center;
+    line-height: 18px;
+    font-size: 0.75rem;
+    font-weight: bold;
+    vertical-align: middle;
+    cursor: help;
+}
+
+.demo-block {
+    margin-top: 2rem;
+    border-top: 2px solid var(--border);
+    padding-top: 1rem;
+}
+
+.demo-content {
+    display: none;
+}
+
+.demo-content-visible {
+    display: block;
+}
+
+.demo-card {
+    background: var(--bg);
+    padding: 1rem;
+    border-radius: 10px;
+    margin-bottom: 0.5rem;
+}
+
+.demo-card-doctor {
+    color: var(--accent);
+    font-weight: bold;
+}
+
+.demo-card-patient {
+    color: var(--secondary);
+    font-weight: bold;
+}
+
+.demo-card code {
+    background: white;
+    padding: 0.1rem 0.3rem;
+    border-radius: 4px;
+    font-size: 0.9rem;
+}
+
+.demo-card .btn {
+    margin-top: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.patient-select-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.auth-buttons {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    margin-top: 1rem;
+}
+
+.filter-block {
+    margin-bottom: 1rem;
+}
+
+.filter-block .form-input {
+    max-width: 200px;
+}
+
+.status-badge {
+    padding: 0.5rem 1rem;
+    border-radius: 10px;
+}
+
+.status-booked {
+    background: var(--primary);
+    color: white;
+}
+
+.status-cancelled {
+    background: var(--border);
+    color: var(--text-light);
+}
+
+.appointment-info {
+    margin-top: 1rem;
+    font-size: 1.1rem;
+}
+
+/* слабовидящие */
+body.vision-impaired {
+    font-size: 1.8rem !important;
+    background: white !important;
+    color: black !important;
+}
+
+body.vision-impaired * {
+    color: black !important;
+    background: white !important;
+    border-color: black !important;
+}
+
+body.vision-impaired .btn {
+    border: 3px solid black !important;
+    font-size: 1.5rem !important;
+    font-weight: bold !important;
+}
+
+body.vision-impaired .header,
+body.vision-impaired .selector,
+body.vision-impaired .schedule,
+body.vision-impaired .modal-content {
+    background: white !important;
+    border: 4px solid black !important;
+    box-shadow: none !important;
+}
+
+body.vision-impaired a {
+    text-decoration: underline !important;
+    font-weight: bold !important;
+}
+
+body.vision-impaired .schedule-day-available,
+body.vision-impaired .calendar-day-available,
+body.vision-impaired .time-slot,
+body.vision-impaired .status-booked {
+    background: black !important;
+    color: white !important;
+}
+
+body.vision-impaired .doctor-card {
+    border: 3px solid black !important;
+}
+
+body.vision-impaired .selector-dropdown,
+body.vision-impaired .form-input {
+    border: 3px solid black !important;
+    font-size: 1.5rem !important;
+}
+
+/* адаптив */
+@media (max-width: 768px) {
+    .header {
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1rem;
+    }
+    .header-title { font-size: 1.2rem; }
+    .schedule-week { grid-template-columns: repeat(4, 1fr); }
+    .calendar { grid-template-columns: repeat(4, 1fr); }
+    .time-grid { grid-template-columns: repeat(3, 1fr); }
+}
+.legend {
+    margin-top: 2rem;
+    display: flex;
+    gap: 2rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 1rem;
+    background: var(--bg);
+    border-radius: 10px;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    color: var(--text);
+}
+
+.legend-color {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+}
+
+.legend-available { background: var(--primary); }
+.legend-full { background: var(--border); }
+.legend-empty { background: var(--bg); border: 1px solid var(--border); }
+
+.doctor-name-link {
+    cursor: pointer;
+    color: var(--secondary);
+    text-decoration: underline;
+    transition: color 0.3s ease;
+}
+
+.doctor-name-link:hover {
+    color: var(--primary);
+}
+
+.doctor-info-row {
+    margin-bottom: 0.8rem;
+    font-size: 1rem;
+    color: var(--text);
+}
+
+.doctor-info-row strong {
+    color: var(--text-light);
+    display: inline-block;
+    min-width: 180px;
+}
+
+#doctorSearch {
+    max-width: 400px;
+    margin-bottom: 1.5rem;
+}
+.search-input {
+    max-width: 400px;
+    margin-bottom: 1.5rem;
+}
+
+.legend {
+    margin-top: 2rem;
+    display: flex;
+    gap: 2rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 1rem;
+    background: var(--bg);
+    border-radius: 10px;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    color: var(--text);
+}
+
+.legend-color {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+}
+
+.legend-available { background: var(--primary); }
+.legend-full { background: var(--border); }
+.legend-empty { background: var(--bg); border: 1px solid var(--border); }
+
+.doctor-name-link {
+    cursor: pointer;
+    color: var(--secondary);
+    text-decoration: underline;
+    transition: color 0.3s ease;
+}
+
+.doctor-name-link:hover {
+    color: var(--primary);
+}
+
+.doctor-info-row {
+    margin-bottom: 0.8rem;
+    font-size: 1rem;
+    color: var(--text);
+}
+
+.doctor-info-row strong {
+    color: var(--text-light);
+    display: inline-block;
+    min-width: 180px;
+}
+
+body.vision-impaired {
+    font-size: 2rem !important;
+    background: white !important;
+    color: black !important;
+    font-weight: bold !important;
+}
+
+body.vision-impaired * {
+    color: black !important;
+    background: white !important;
+    border-color: black !important;
+    font-weight: bold !important;
+}
+
+body.vision-impaired .btn {
+    border: 3px solid black !important;
+    font-size: 1.8rem !important;
+    padding: 1rem 1.5rem !important;
+}
+
+body.vision-impaired .header,
+body.vision-impaired .selector,
+body.vision-impaired .schedule,
+body.vision-impaired .modal-content {
+    background: white !important;
+    border: 4px solid black !important;
+    box-shadow: none !important;
+}
+
+body.vision-impaired a {
+    text-decoration: underline !important;
+}
+
+body.vision-impaired .schedule-day-available,
+body.vision-impaired .calendar-day-available,
+body.vision-impaired .time-slot,
+body.vision-impaired .status-booked {
+    background: black !important;
+    color: white !important;
+}
+
+body.vision-impaired .doctor-card {
+    border: 3px solid black !important;
+}
+
+body.vision-impaired .selector-dropdown,
+body.vision-impaired .form-input {
+    border: 3px solid black !important;
+    font-size: 1.8rem !important;
+}
+
+body.vision-impaired .schedule-day-date,
+body.vision-impaired .calendar-day-date {
+    font-size: 2rem !important;
+}
+
+body.vision-impaired .schedule-day-places,
+body.vision-impaired .calendar-day-places {
+    font-size: 1.5rem !important;
+}
+
+body.vision-impaired .time-slot {
+    font-size: 1.8rem !important;
+    padding: 1rem !important;
+}
+
+body.vision-impaired .doctor-card-name {
+    font-size: 2rem !important;
+}
+
+body.vision-impaired .modal-title {
+    font-size: 2.5rem !important;
+}
+
+body.vision-impaired .modal-subtitle {
+    font-size: 1.8rem !important;
+}
+
+body.vision-impaired .form-label {
+    font-size: 1.8rem !important;
+}
+
+body.vision-impaired .demo-card {
+    font-size: 1.5rem !important;
+    padding: 1.5rem !important;
+}
+
+body.vision-impaired .demo-card code {
+    font-size: 1.5rem !important;
+}
+
+body.vision-impaired .legend-item {
+    font-size: 1.5rem !important;
+}
+
+body.vision-impaired .legend-color {
+    width: 30px !important;
+    height: 30px !important;
+    border: 2px solid black !important;
+}

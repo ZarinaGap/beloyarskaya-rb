@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход — Электронная регистратура</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="header-logo">
+            <img src="assets/logo.png" alt="Белоярская районная больница" class="logo">
+        </div>
+        <h1 class="header-title">Электронная регистратура</h1>
+        <div class="header-actions">
+            <button class="btn btn-vision" id="visionToggle" title="Версия для слабовидящих">👁</button>
+        </div>
+    </header>
+
+    <main class="main">
+        <section class="selector selector-narrow">
+            <h2 class="selector-title">Вход для пациентов</h2>
+            <form class="form" id="loginForm">
+                <div class="form-group">
+                    <label class="form-label">Полис ОМС или email</label>
+                    <input type="text" class="form-input" id="loginInput" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Пароль</label>
+                    <div class="password-wrapper">
+                        <input type="password" class="form-input" id="loginPassword" required>
+                        <button type="button" class="password-toggle" id="togglePassword">👁</button>
+                    </div>
+                    <span class="form-error" id="loginError"></span>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Войти</button>
+                <p class="form-hint">Нет аккаунта? <a href="register.html">Зарегистрироваться</a></p>
+                <p class="form-hint">Вы врач? <a href="doctor-login.html">Вход для врачей</a></p>
+                <p class="form-hint"><a href="index.php">← Вернуться на главную</a></p>
+            </form>
+
+            <div class="demo-block">
+                <button type="button" class="btn btn-vision btn-full" id="toggleDemo">Демо-данные для входа</button>
+                <div class="demo-content" id="demoData">
+                    <div class="demo-card">
+                        <div class="demo-card-patient">Пациент</div>
+                        <div>Сидорова Алла Ивановна</div>
+                        <div>Полис: <code>8601234567890123</code></div>
+                        <div>Пароль: <code>123456</code></div>
+                        <button type="button" class="btn btn-login demo-fill" data-login="8601234567890123" data-password="123456">Войти</button>
+                    </div>
+                    <div class="demo-card">
+                        <div class="demo-card-patient">Ребёнок пациента</div>
+                        <div>Сидоров Михаил Петрович</div>
+                        <div>Полис: <code>8609999888877776</code></div>
+                        <div>Пароль: <code>123456</code></div>
+                        <button type="button" class="btn btn-login demo-fill" data-login="8609999888877776" data-password="123456">Войти</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        document.getElementById('togglePassword').addEventListener('click', function() {
+            var pwd = document.getElementById('loginPassword');
+            pwd.type = pwd.type === 'password' ? 'text' : 'password';
+            document.getElementById('togglePassword').textContent = pwd.type === 'password' ? '👁' : '🙈';
+        });
+
+        document.getElementById('toggleDemo').addEventListener('click', function() {
+            document.getElementById('demoData').classList.toggle('demo-content-visible');
+        });
+
+        document.querySelectorAll('.demo-fill').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                document.getElementById('loginInput').value = this.dataset.login;
+                document.getElementById('loginPassword').value = this.dataset.password;
+                doLogin();
+            });
+        });
+
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            doLogin();
+        });
+
+        function doLogin() {
+            var login = document.getElementById('loginInput').value;
+            var password = document.getElementById('loginPassword').value;
+            var err = document.getElementById('loginError');
+
+            if (!login || !password) {
+                err.textContent = 'Заполните все поля';
+                return;
+            }
+            err.textContent = '';
+
+            fetch('api/auth.php?action=login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ login: login, password: password })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.success) {
+                    window.location.href = 'index.php';
+                } else {
+                    err.textContent = data.error || 'Ошибка входа';
+                }
+            })
+            .catch(function() {
+                err.textContent = 'Ошибка соединения с сервером';
+            });
+        }
+
+        document.getElementById('visionToggle').addEventListener('click', function() {
+            document.body.classList.toggle('vision-impaired');
+        });
+    </script>
+</body>
+</html>

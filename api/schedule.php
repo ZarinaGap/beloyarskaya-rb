@@ -1,19 +1,14 @@
 <?php
-// ============================================================
-// Расписание врачей
-// ============================================================
-
 require_once 'config.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 
-// Недельное раписание врача
+// список слотов на неделю
 if ($method === 'GET' && isset($_GET['doctor_id']) && !isset($_GET['date'])) {
     $doctor_id = (int)$_GET['doctor_id'];
 
-    // Период: с понедельника текущей недели + 2 недели вперёд
     $monday = new DateTime();
-    $dayOfWeek = $monday->format('N'); // 1=пн, 7=вс
+    $dayOfWeek = $monday->format('N');
     $monday->modify('-' . ($dayOfWeek - 1) . ' days');
     $sunday = (clone $monday)->modify('+20 days');
 
@@ -26,7 +21,6 @@ if ($method === 'GET' && isset($_GET['doctor_id']) && !isset($_GET['date'])) {
     $stmt->execute([$doctor_id, $monday->format('Y-m-d'), $sunday->format('Y-m-d')]);
     $slots = $stmt->fetchAll();
 
-    // Подсчёт занятых мест для каждого слота
     foreach ($slots as &$slot) {
         $stmt2 = $pdo->prepare(
             "SELECT COUNT(*) as booked FROM appointments 
@@ -46,7 +40,7 @@ if ($method === 'GET' && isset($_GET['doctor_id']) && !isset($_GET['date'])) {
     ]);
 }
 
-// Слоты времени на конкретную дату
+// слоты на конкретную дату + генерация времени
 if ($method === 'GET' && isset($_GET['doctor_id']) && isset($_GET['date'])) {
     $doctor_id = (int)$_GET['doctor_id'];
     $date      = $_GET['date'];
@@ -63,7 +57,6 @@ if ($method === 'GET' && isset($_GET['doctor_id']) && isset($_GET['date'])) {
         respond(['error' => 'Расписание не найдено'], 404);
     }
 
-    // Подсчёт занятых мест
     $stmt2 = $pdo->prepare(
         "SELECT COUNT(*) as booked FROM appointments 
          WHERE schedule_id = ? AND status = 'записан'"
@@ -72,7 +65,6 @@ if ($method === 'GET' && isset($_GET['doctor_id']) && isset($_GET['date'])) {
     $booked = $stmt2->fetchColumn();
     $available = max(0, $slot['total_places'] - $booked);
 
-    // Генерация временных слотов с шагом 20 минут
     $times = [];
     $start = new DateTime($slot['time_start']);
     $end   = new DateTime($slot['time_end']);
