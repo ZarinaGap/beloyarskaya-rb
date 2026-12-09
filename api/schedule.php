@@ -3,7 +3,6 @@ require_once 'config.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 
-// список слотов на неделю
 if ($method === 'GET' && isset($_GET['doctor_id']) && !isset($_GET['date'])) {
     $doctor_id = (int)$_GET['doctor_id'];
 
@@ -40,7 +39,6 @@ if ($method === 'GET' && isset($_GET['doctor_id']) && !isset($_GET['date'])) {
     ]);
 }
 
-// слоты на конкретную дату + генерация времени
 if ($method === 'GET' && isset($_GET['doctor_id']) && isset($_GET['date'])) {
     $doctor_id = (int)$_GET['doctor_id'];
     $date      = $_GET['date'];
