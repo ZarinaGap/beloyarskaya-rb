@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Кабинет врача — Электронная регистратура</title>
+    <title>Кабинет врача — Стоматология</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -13,7 +13,6 @@
         </div>
         <h1 class="header-title">Кабинет врача</h1>
         <div class="header-actions">
-            <button class="btn btn-vision" id="visionToggle" title="Версия для слабовидящих">👁</button>
             <div class="header-user" id="userBlock">
                 <button class="btn btn-login" id="loginBtn">Войти</button>
             </div>
@@ -22,7 +21,7 @@
 
     <main class="main">
         <section class="schedule" id="doctorScheduleSection">
-            <h2 class="schedule-title">Записи на приём</h2>
+            <h2 class="schedule-title">Мои пациенты</h2>
             <div class="filter-block">
                 <label class="form-label">Фильтр по дате:</label>
                 <input type="date" class="form-input" id="filterDate">
@@ -33,9 +32,22 @@
         </section>
     </main>
 
+    <div class="modal" id="acceptConfirmModal">
+        <div class="modal-content modal-small">
+            <button class="modal-close" id="acceptConfirmClose">✕</button>
+            <h3 class="modal-title">Подтверждение приёма</h3>
+            <p class="modal-subtitle" id="acceptConfirmText">Подтвердить, что пациент явился на приём?</p>
+            <div class="auth-buttons">
+                <button class="btn btn-primary" id="confirmAcceptBtn" style="background: var(--primary);">Да, принят</button>
+                <button class="btn btn-login" id="cancelAcceptBtn">Отмена</button>
+            </div>
+        </div>
+    </div>
+
     <script src="js/app.js"></script>
     <script>
-        let allAppointments = [];
+        var pendingAcceptId = null;
+        var allAppointments = [];
 
         async function loadDoctorAppointments() {
             try {
@@ -44,7 +56,7 @@
 
                 if (data.error) {
                     document.getElementById('doctorAppointmentsGrid').innerHTML = 
-                        `<p style="color: var(--accent);">${data.error}</p>`;
+                        '<p style="color: var(--accent);">' + data.error + '</p>';
                     return;
                 }
 
@@ -63,45 +75,107 @@
                 return;
             }
 
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
             grid.innerHTML = '';
-            appointments.forEach(apt => {
-                const card = document.createElement('div');
+            appointments.forEach(function(apt) {
+                var card = document.createElement('div');
                 card.className = 'doctor-card';
 
-                const statusClass = apt.status === 'записан' ? 'status-booked' : 'status-cancelled';
+                var statusClass = '';
+                if (apt.status === 'записан') statusClass = 'status-booked';
+                else if (apt.status === 'принят') statusClass = 'status-accepted';
+                else if (apt.status === 'отменён') statusClass = 'status-cancelled';
 
-                card.innerHTML = `
-                    <div class="doctor-card-header">
-                        <div>
-                            <div class="doctor-card-name">${apt.patient_name}</div>
-                            <div class="doctor-card-category">Полис: ${apt.oms_number}</div>
-                            ${apt.phone ? `<div class="doctor-card-office">Тел: ${apt.phone}</div>` : ''}
-                        </div>
-                        <div class="${statusClass} status-badge">${apt.status}</div>
-                    </div>
-                    <div class="appointment-info">
-                        📅 ${apt.slot_date} &nbsp; 🕐 ${apt.time_start} – ${apt.time_end}
-                    </div>
-                `;
+                var aptDate = new Date(apt.slot_date + 'T00:00:00');
+                var isFuture = aptDate > today;
+
+                var actionButtons = '';
+                if (apt.status === 'записан') {
+                    if (isFuture) {
+    actionButtons = '<button class="btn btn-login accept-btn-future" style="margin-top: 1rem; background: #95a5a6; cursor: pointer;" data-date="' + apt.slot_date + '">Принят ✅</button>';
+} else {
+    actionButtons = '<button class="btn btn-primary accept-btn" style="margin-top: 1rem; background: var(--primary);" data-id="' + apt.id + '">Принят ✅</button>';
+}
+                }
+
+                card.innerHTML = '<div class="doctor-card-header">' +
+                    '<div>' +
+                        '<div class="doctor-card-name">' + apt.patient_name + '</div>' +
+                        '<div class="doctor-card-category">Полис: ' + apt.oms_number + '</div>' +
+                        (apt.phone ? '<div class="doctor-card-office">Тел: ' + apt.phone + '</div>' : '') +
+                    '</div>' +
+                    '<div class="' + statusClass + ' status-badge">' + apt.status + '</div>' +
+                '</div>' +
+                '<div class="appointment-info">' +
+                    apt.slot_date + ' &nbsp; ' + apt.time_start + ' – ' + apt.time_end +
+                '</div>' +
+                actionButtons;
+
                 grid.appendChild(card);
             });
+
+            document.querySelectorAll('.accept-btn:not([disabled])').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        pendingAcceptId = parseInt(this.dataset.id);
+        var apt = allAppointments.find(function(a) { return a.id === pendingAcceptId; });
+        document.getElementById('acceptConfirmText').textContent = 'Подтвердить приём пациента ' + apt.patient_name + ' на ' + apt.slot_date + '?';
+        document.getElementById('acceptConfirmModal').classList.add('modal-active');
+    });
+});
+
+document.querySelectorAll('.accept-btn-future').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        var date = this.dataset.date;
+        alert('Нельзя отметить приём на будущую дату (' + date + '). Отметьте пациента в день приёма.');
+    });
+});
         }
 
-        document.getElementById('filterDate').addEventListener('change', (e) => {
-            const date = e.target.value;
+        async function doAccept() {
+            if (!pendingAcceptId) return;
+
+            try {
+                const response = await fetch('api/doctor-appointments.php?action=accept', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ appointment_id: pendingAcceptId })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('Пациент отмечен как принятый');
+                    closeAllModals();
+                    loadDoctorAppointments();
+                } else {
+                    alert(data.error);
+                }
+            } catch (error) {
+                console.error('Ошибка:', error);
+            }
+        }
+
+        document.getElementById('confirmAcceptBtn').addEventListener('click', doAccept);
+        document.getElementById('cancelAcceptBtn').addEventListener('click', closeAllModals);
+        document.getElementById('acceptConfirmClose').addEventListener('click', closeAllModals);
+
+        document.getElementById('filterDate').addEventListener('change', function(e) {
+            var date = e.target.value;
             if (!date) {
                 renderDoctorAppointments(allAppointments);
                 return;
             }
-            const filtered = allAppointments.filter(apt => apt.slot_date === date);
+            var filtered = allAppointments.filter(function(apt) { return apt.slot_date === date; });
             renderDoctorAppointments(filtered);
         });
 
-        document.addEventListener('DOMContentLoaded', () => {
+        document.addEventListener('DOMContentLoaded', function() {
             checkAuth();
             setupEventListeners();
 
-            setTimeout(() => {
+            setTimeout(function() {
                 if (state.currentUser && state.currentUser.role === 'doctor') {
                     loadDoctorAppointments();
                 } else {

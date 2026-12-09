@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Личный кабинет — Электронная регистратура</title>
+    <title>Личный кабинет — Стоматология</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -57,25 +57,23 @@
                     return;
                 }
 
-                var currentUserName = state.currentUser ? state.currentUser.full_name : '';
-
                 grid.innerHTML = '';
                 data.appointments.forEach(function(apt) {
                     var card = document.createElement('div');
                     card.className = 'doctor-card';
 
-                    var statusClass = apt.status === 'записан' ? 'status-booked' : 'status-cancelled';
-
-                    var isChild = apt.booked_for_name &&
-                                  currentUserName &&
-                                  apt.booked_for_name !== currentUserName;
+                   var statusClass = '';
+if (apt.status === 'записан') statusClass = 'status-booked';
+else if (apt.status === 'принят') statusClass = 'status-accepted';
+else if (apt.status === 'отменён') statusClass = 'status-cancelled';
+                    var isChild = apt.parent_id && apt.parent_id !== apt.user_id;
 
                     card.innerHTML = '<div class="doctor-card-header">' +
                         '<div>' +
                             '<div class="doctor-card-name">' + apt.full_name_short + '</div>' +
                             '<div class="doctor-card-category">' + apt.specialty + ' • ' + apt.department + '</div>' +
                             (apt.office ? '<div class="doctor-card-office">' + apt.office + '</div>' : '') +
-                            (isChild ? '<div class="doctor-card-office" style="color: var(--secondary);">Запись на: ' + apt.booked_for_name + '</div>' : '') +
+                            (isChild ? '<div class="doctor-card-office" style="color: var(--secondary);">Запись на ребёнка: ' + apt.booked_for_name + '</div>' : '') +
                         '</div>' +
                         '<div class="' + statusClass + ' status-badge">' + apt.status + '</div>' +
                     '</div>' +
@@ -127,10 +125,6 @@
         document.getElementById('confirmCancelBtn').addEventListener('click', doCancel);
         document.getElementById('cancelCancelBtn').addEventListener('click', closeAllModals);
         document.getElementById('cancelConfirmClose').addEventListener('click', closeAllModals);
-
-        document.getElementById('visionToggle').addEventListener('click', function() {
-            document.body.classList.toggle('vision-impaired');
-        });
 
         document.addEventListener('DOMContentLoaded', function() {
             checkAuth();
