@@ -42,56 +42,37 @@
                 </div>
             </div>
 
-            <h2 class="schedule-title" style="margin-top: 3rem;">Наши врачи</h2>
-            <div class="doctors-list">
-                <div class="doctor-contact">
-                    <div>
-                        <strong>Тимофеева Ирина Владимировна</strong>
-                        <div>Стоматолог-хирург, Высшая категория</div>
-                    </div>
-                    <div>каб 1</div>
+            <h2 class="selector-title">Наши врачи</h2>
+            <div class="contacts-wrap">
+                <div class="contact-card">
+                    <h3>Иванова Анна Сергеевна</h3>
+                    <p>Стоматолог-терапевт, высшая категория</p>
+                    <p><strong>Кабинет:</strong> 201</p>
                 </div>
-                <div class="doctor-contact">
-                    <div>
-                        <strong>Копус Надежда Петровна</strong>
-                        <div>Зубной врач, Высшая категория</div>
-                    </div>
-                    <div>каб 2</div>
+                <div class="contact-card">
+                    <h3>Петров Борис Владимирович</h3>
+                    <p>Стоматолог-хирург, высшая категория</p>
+                    <p><strong>Кабинет:</strong> 202</p>
                 </div>
-                <div class="doctor-contact">
-                    <div>
-                        <strong>Козина Наталья Викторовна</strong>
-                        <div>Зубной врач</div>
-                    </div>
-                    <div>каб 3</div>
+                <div class="contact-card">
+                    <h3>Сидорова Вера Геннадьевна</h3>
+                    <p>Зубной врач</p>
+                    <p><strong>Кабинет:</strong> 203</p>
                 </div>
-                <div class="doctor-contact">
-                    <div>
-                        <strong>Новопашинна Людмила Сергеевна</strong>
-                        <div>Зубной врач</div>
-                    </div>
-                    <div>каб 4</div>
+                <div class="contact-card">
+                    <h3>Тимофеева Ирина Владимировна</h3>
+                    <p>Стоматолог-хирург, высшая категория</p>
+                    <p><strong>Кабинет:</strong> 204</p>
                 </div>
-                <div class="doctor-contact">
-                    <div>
-                        <strong>Федоров Сергей Александрович</strong>
-                        <div>Зубной врач</div>
-                    </div>
-                    <div>каб 5</div>
+                <div class="contact-card">
+                    <h3>Копус Надежда Петровна</h3>
+                    <p>Зубной врач</p>
+                    <p><strong>Кабинет:</strong> 205</p>
                 </div>
-                <div class="doctor-contact">
-                    <div>
-                        <strong>Мазур Ксения Игоревна</strong>
-                        <div>Стоматолог</div>
-                    </div>
-                    <div>каб 6</div>
-                </div>
-                <div class="doctor-contact">
-                    <div>
-                        <strong>Скороход Татьяна Васильевна</strong>
-                        <div>Стоматолог</div>
-                    </div>
-                    <div>каб 7</div>
+                <div class="contact-card">
+                    <h3>Мазур Ксения Игоревна</h3>
+                    <p>Стоматолог</p>
+                    <p><strong>Кабинет:</strong> 206</p>
                 </div>
             </div>
 
@@ -102,5 +83,19 @@
     </main>
 
     <script src="js/app.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        if (localStorage.getItem('visionMode') === 'on') {
+            document.body.classList.add('vision-impaired');
+        }
+        checkAuth();
+    });
+
+    document.getElementById('visionToggle').addEventListener('click', function() {
+        document.body.classList.toggle('vision-impaired');
+        localStorage.setItem('visionMode',
+            document.body.classList.contains('vision-impaired') ? 'on' : 'off');
+    });
+</script>
 </body>
 </html>

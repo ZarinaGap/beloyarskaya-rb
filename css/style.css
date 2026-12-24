@@ -594,17 +594,6 @@ body {
     margin-bottom: 2rem;
 }
 
-.contact-card {
-    background: white;
-    padding: 1.5rem;
-    border-radius: 10px;
-    box-shadow: var(--shadow);
-}
-
-.contact-card h3 {
-    color: var(--secondary);
-    margin-bottom: 0.5rem;
-}
 
 .doctors-list { display: grid; gap: 1rem; }
 
@@ -783,4 +772,47 @@ body.vision-impaired .modal-content {
     .calendar { grid-template-columns: repeat(4, 1fr); }
     .time-grid { grid-template-columns: repeat(3, 1fr); }
     .doctor-contact { flex-direction: column; align-items: flex-start; }
+}
+/* === Контакты === */
+.contacts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 20px;
+    margin-bottom: 32px;
+}
+
+.contacts-wrap {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+    margin-bottom: 32px;
+}
+
+.contact-card {
+    background: #fff;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 24px;
+    transition: all 0.2s ease;
+}
+
+.contact-card:hover {
+    border-color: #2563eb;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+}
+
+.contact-card h3 {
+    color: #2563eb;
+    margin-bottom: 10px;
+    font-size: 18px;
+}
+
+.contact-card p {
+    margin-bottom: 6px;
+    color: #64748b;
+    font-size: 15px;
+}
+
+.contact-card strong {
+    color: #1e293b;
 }

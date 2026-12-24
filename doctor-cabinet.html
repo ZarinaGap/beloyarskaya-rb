@@ -5,6 +5,47 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабинет врача — Стоматология</title>
     <link rel="stylesheet" href="css/style.css">
+    <style>
+        .appointment-card {
+            background: #fff;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 16px;
+        }
+        .appointment-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .appointment-header strong { font-size: 20px; }
+        .appointment-status {
+            font-size: 14px;
+            font-weight: 700;
+            padding: 6px 14px;
+            border-radius: 14px;
+        }
+        .status-booked    { background: #dbeafe; color: #1d4ed8; }
+        .status-visited   { background: #d1fae5; color: #059669; }
+        .status-cancelled { background: #fee2e2; color: #dc2626; }
+        .appointment-info { font-size: 15px; color: #64748b; margin-bottom: 6px; }
+        .appointment-date { font-size: 16px; font-weight: 600; margin-bottom: 14px; }
+        .appointment-actions { display: flex; gap: 12px; }
+        .btn-primary {
+            background: #2563eb; color: #fff; border: none;
+            border-radius: 8px; padding: 12px 24px;
+            font-size: 15px; font-weight: 600; cursor: pointer;
+        }
+        .btn-primary:hover { background: #1d4ed8; }
+        .btn-danger {
+            background: #ef4444; color: #fff; border: none;
+            border-radius: 8px; padding: 12px 24px;
+            font-size: 15px; font-weight: 600; cursor: pointer;
+        }
+        .btn-danger:hover { background: #dc2626; }
+        .empty-msg { text-align: center; color: #64748b; padding: 2rem; }
+    </style>
 </head>
 <body>
     <header class="header">
@@ -13,176 +54,113 @@
         </div>
         <h1 class="header-title">Кабинет врача</h1>
         <div class="header-actions">
-            <div class="header-user" id="userBlock">
-                <button class="btn btn-login" id="loginBtn">Войти</button>
-            </div>
+            <button class="btn btn-vision" id="visionToggle" title="Версия для слабовидящих">👁</button>
+            <div class="header-user" id="userBlock"></div>
         </div>
     </header>
 
     <main class="main">
-        <section class="schedule" id="doctorScheduleSection">
-            <h2 class="schedule-title">Мои пациенты</h2>
-            <div class="filter-block">
-                <label class="form-label">Фильтр по дате:</label>
-                <input type="date" class="form-input" id="filterDate">
+        <section class="selector">
+            <h2 class="selector-title">Мои пациенты</h2>
+            <div class="filter-row">
+                <label>Фильтр по дате:</label>
+                <input type="date" id="dateFilter" class="form-input">
             </div>
-            <div class="schedule-grid" id="doctorAppointmentsGrid">
-                <p style="text-align: center; color: var(--text-light);">Загрузка...</p>
-            </div>
+            <div id="patientsList">Загрузка...</div>
         </section>
     </main>
 
-    <div class="modal" id="acceptConfirmModal">
-        <div class="modal-content modal-small">
-            <button class="modal-close" id="acceptConfirmClose">✕</button>
-            <h3 class="modal-title">Подтверждение приёма</h3>
-            <p class="modal-subtitle" id="acceptConfirmText">Подтвердить, что пациент явился на приём?</p>
-            <div class="auth-buttons">
-                <button class="btn btn-primary" id="confirmAcceptBtn" style="background: var(--primary);">Да, принят</button>
-                <button class="btn btn-login" id="cancelAcceptBtn">Отмена</button>
-            </div>
-        </div>
-    </div>
-
     <script src="js/app.js"></script>
     <script>
-        var pendingAcceptId = null;
-        var allAppointments = [];
+        document.addEventListener('DOMContentLoaded', function() {
+            if (localStorage.getItem('visionMode') === 'on') {
+                document.body.classList.add('vision-impaired');
+            }
+            // По умолчанию — сегодня
+            const today = new Date();
+            document.getElementById('dateFilter').value = today.toISOString().split('T')[0];
+            loadPatients();
+        });
 
-        async function loadDoctorAppointments() {
+        document.getElementById('visionToggle').addEventListener('click', function() {
+            document.body.classList.toggle('vision-impaired');
+            localStorage.setItem('visionMode',
+                document.body.classList.contains('vision-impaired') ? 'on' : 'off');
+        });
+
+        document.getElementById('dateFilter').addEventListener('change', loadPatients);
+
+        async function loadPatients() {
+            const date = document.getElementById('dateFilter').value;
+            const container = document.getElementById('patientsList');
             try {
-                const response = await fetch('api/doctor-appointments.php');
+                const response = await fetch('api/doctor-appointments.php?action=get_appointments&date=' + date);
                 const data = await response.json();
 
                 if (data.error) {
-                    document.getElementById('doctorAppointmentsGrid').innerHTML = 
-                        '<p style="color: var(--accent);">' + data.error + '</p>';
+                    container.innerHTML = '<p class="empty-msg">' + data.error + '</p>';
+                    return;
+                }
+                if (!data.appointments || data.appointments.length === 0) {
+                    container.innerHTML = '<p class="empty-msg">На эту дату записей нет</p>';
                     return;
                 }
 
-                allAppointments = data.appointments || [];
-                renderDoctorAppointments(allAppointments);
-            } catch (error) {
-                console.error('Ошибка загрузки:', error);
-            }
-        }
-
-        function renderDoctorAppointments(appointments) {
-            const grid = document.getElementById('doctorAppointmentsGrid');
-
-            if (appointments.length === 0) {
-                grid.innerHTML = '<p style="text-align: center; color: var(--text-light);">Нет записей</p>';
-                return;
-            }
-
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-
-            grid.innerHTML = '';
-            appointments.forEach(function(apt) {
-                var card = document.createElement('div');
-                card.className = 'doctor-card';
-
-                var statusClass = '';
-                if (apt.status === 'записан') statusClass = 'status-booked';
-                else if (apt.status === 'принят') statusClass = 'status-accepted';
-                else if (apt.status === 'отменён') statusClass = 'status-cancelled';
-
-                var aptDate = new Date(apt.slot_date + 'T00:00:00');
-                var isFuture = aptDate > today;
-
-                var actionButtons = '';
-                if (apt.status === 'записан') {
-                    if (isFuture) {
-    actionButtons = '<button class="btn btn-login accept-btn-future" style="margin-top: 1rem; background: #95a5a6; cursor: pointer;" data-date="' + apt.slot_date + '">Принят ✅</button>';
-} else {
-    actionButtons = '<button class="btn btn-primary accept-btn" style="margin-top: 1rem; background: var(--primary);" data-id="' + apt.id + '">Принят ✅</button>';
-}
-                }
-
-                card.innerHTML = '<div class="doctor-card-header">' +
-                    '<div>' +
-                        '<div class="doctor-card-name">' + apt.patient_name + '</div>' +
-                        '<div class="doctor-card-category">Полис: ' + apt.oms_number + '</div>' +
-                        (apt.phone ? '<div class="doctor-card-office">Тел: ' + apt.phone + '</div>' : '') +
-                    '</div>' +
-                    '<div class="' + statusClass + ' status-badge">' + apt.status + '</div>' +
-                '</div>' +
-                '<div class="appointment-info">' +
-                    apt.slot_date + ' &nbsp; ' + apt.time_start + ' – ' + apt.time_end +
-                '</div>' +
-                actionButtons;
-
-                grid.appendChild(card);
-            });
-
-            document.querySelectorAll('.accept-btn:not([disabled])').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-        pendingAcceptId = parseInt(this.dataset.id);
-        var apt = allAppointments.find(function(a) { return a.id === pendingAcceptId; });
-        document.getElementById('acceptConfirmText').textContent = 'Подтвердить приём пациента ' + apt.patient_name + ' на ' + apt.slot_date + '?';
-        document.getElementById('acceptConfirmModal').classList.add('modal-active');
-    });
-});
-
-document.querySelectorAll('.accept-btn-future').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-        var date = this.dataset.date;
-        alert('Нельзя отметить приём на будущую дату (' + date + '). Отметьте пациента в день приёма.');
-    });
-});
-        }
-
-        async function doAccept() {
-            if (!pendingAcceptId) return;
-
-            try {
-                const response = await fetch('api/doctor-appointments.php?action=accept', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ appointment_id: pendingAcceptId })
+                container.innerHTML = '';
+                data.appointments.forEach(function(a) {
+                    const card = document.createElement('div');
+                    card.className = 'appointment-card';
+                    const who = a.child_name ? '👶 Ребёнок: ' + a.child_name : '';
+                    card.innerHTML =
+                        '<div class="appointment-header">' +
+                            '<strong>' + (a.full_name || 'Пациент') + '</strong>' +
+                            '<span class="appointment-status status-' + a.status + '">' +
+                                statusText(a.status) +
+                            '</span>' +
+                        '</div>' +
+                        '<div class="appointment-info">Полис: ' + (a.oms_number || '—') + '</div>' +
+                        (a.phone ? '<div class="appointment-info">Тел: ' + a.phone + '</div>' : '') +
+                        (who ? '<div class="appointment-info">' + who + '</div>' : '') +
+                        '<div class="appointment-date">' + a.slot_date + '  ' + a.time_start + ' – ' + a.time_end + '</div>' +
+                        (a.status === 'booked' ?
+                            '<div class="appointment-actions">' +
+                                '<button class="btn-primary" onclick="markVisited(' + a.id + ')">Принят</button>' +
+                                '<button class="btn-danger" onclick="cancelAppointment(' + a.id + ')">Отменить запись</button>' +
+                            '</div>' : '');
+                    container.appendChild(card);
                 });
-
-                const data = await response.json();
-
-                if (data.success) {
-                    alert('Пациент отмечен как принятый');
-                    closeAllModals();
-                    loadDoctorAppointments();
-                } else {
-                    alert(data.error);
-                }
-            } catch (error) {
-                console.error('Ошибка:', error);
+            } catch (e) {
+                container.innerHTML = '<p class="empty-msg" style="color:#ef4444;">Ошибка загрузки</p>';
             }
         }
 
-        document.getElementById('confirmAcceptBtn').addEventListener('click', doAccept);
-        document.getElementById('cancelAcceptBtn').addEventListener('click', closeAllModals);
-        document.getElementById('acceptConfirmClose').addEventListener('click', closeAllModals);
+        async function markVisited(id) {
+            if (!confirm('Отметить пациента как принятого?')) return;
+            const response = await fetch('api/doctor-appointments.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'mark_as_visited', appointment_id: id })
+            });
+            const data = await response.json();
+            if (data.success) { alert('Пациент принят'); loadPatients(); }
+            else alert(data.error || 'Ошибка');
+        }
 
-        document.getElementById('filterDate').addEventListener('change', function(e) {
-            var date = e.target.value;
-            if (!date) {
-                renderDoctorAppointments(allAppointments);
-                return;
-            }
-            var filtered = allAppointments.filter(function(apt) { return apt.slot_date === date; });
-            renderDoctorAppointments(filtered);
-        });
+        async function cancelAppointment(id) {
+            if (!confirm('Отменить запись пациента? Место освободится.')) return;
+            const response = await fetch('api/doctor-appointments.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'cancel', appointment_id: id })
+            });
+            const data = await response.json();
+            if (data.success) { alert('Запись отменена'); loadPatients(); }
+            else alert(data.error || 'Ошибка');
+        }
 
-        document.addEventListener('DOMContentLoaded', function() {
-            checkAuth();
-            setupEventListeners();
-
-            setTimeout(function() {
-                if (state.currentUser && state.currentUser.role === 'doctor') {
-                    loadDoctorAppointments();
-                } else {
-                    window.location.href = 'index.php';
-                }
-            }, 500);
-        });
+        function statusText(s) {
+            return { booked: 'Записан', visited: 'Принят', cancelled: 'Отменён' }[s] || s;
+        }
     </script>
 </body>
 </html>

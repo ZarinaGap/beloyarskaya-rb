@@ -89,16 +89,23 @@
             <h3 class="modal-title">Данные ребёнка</h3>
             <form class="form" id="childForm">
                 <div class="form-group">
-                    <label class="form-label">ФИО ребёнка</label>
-                    <input type="text" class="form-input" id="childFullName" required>
-                    <span class="form-error" id="errChildName"></span>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Полис ОМС ребёнка (16 цифр)</label>
-                    <input type="text" class="form-input" id="childOms" maxlength="16" required>
-                    <span class="form-error" id="errChildOms"></span>
-                </div>
-                <button type="submit" class="btn btn-primary btn-full">Записать</button>
+    <label class="form-label">ФИО ребёнка</label>
+    <input type="text" class="form-input" id="childFullName" required>
+    <span class="form-error" id="errChildName"></span>
+</div>
+<div class="form-group">
+    <label class="form-label">Полис ОМС ребёнка (16 цифр)</label>
+    <input type="text" class="form-input" id="childOms" maxlength="16" placeholder="16 цифр" required>
+    <span class="form-error" id="errChildOms"></span>
+</div>
+<div class="form-group">
+    <label class="form-label">Год рождения ребёнка</label>
+    <select class="form-input" id="childBirthYear" required>
+        <option value="">-- Выберите год --</option>
+    </select>
+    <span class="form-error" id="errChildYear"></span>
+</div>
+<button type="submit" class="btn btn-primary btn-full">Записать</button>
             </form>
         </div>
     </div>

@@ -26,7 +26,7 @@
                         Полис ОМС или email
                         <span class="info-icon" title="Полис ОМС указан на вашей страховой карте (зелёная или белая карточка). Формат: 16 цифр без пробелов">ⓘ</span>
                     </label>
-                    <input type="text" class="form-input" id="loginInput" required>
+                    <input type="text" class="form-input" id="loginInput" maxlength="255" placeholder="Полис ОМС или email" required>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Пароль</label>
@@ -46,11 +46,11 @@
                 <button type="button" class="btn btn-vision btn-full" id="toggleDemo">Демо-данные для входа</button>
                 <div class="demo-content" id="demoData">
                     <div class="demo-card">
-                        <div class="demo-card-patient">Пациент</div>
-                        <div>Сидорова Алла Ивановна</div>
-                        <div>Полис: <code>8601234567890123</code></div>
-                        <div>Пароль: <code>123456</code></div>
-                    </div>
+    <div class="demo-card-patient">Пациент</div>
+    <div>Иванов Иван Иванович</div>
+    <div>Полис: <code>8600000000000001</code></div>
+    <div>Пароль: <code>test12345</code></div>
+</div>
                 </div>
             </div>
         </section>

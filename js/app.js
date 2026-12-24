@@ -347,17 +347,22 @@ async function openTimeSelection(doctorId, date) {
         if (!timeGrid) return;
         timeGrid.innerHTML = '';
 
-        data.times.forEach(function(time) {
-            const slot = document.createElement('div');
-            slot.className = 'time-slot';
-            slot.textContent = time;
-            slot.addEventListener('click', function() {
-                pendingScheduleId = data.slot.id;
-                pendingTime = time;
-                openPatientSelectModal();
-            });
-            timeGrid.appendChild(slot);
+        data.times.forEach(function(t) {
+    const slot = document.createElement('div');
+    slot.className = 'time-slot';
+    if (t.free <= 0) {
+        slot.classList.add('time-slot-disabled');
+        slot.textContent = t.time + ' (нет мест)';
+    } else {
+        slot.textContent = t.time;
+        slot.addEventListener('click', function() {
+            pendingScheduleId = t.schedule_id;
+            pendingTime = t.time;
+            openPatientSelectModal();
         });
+    }
+    timeGrid.appendChild(slot);
+});
 
         modal.classList.add('modal-active');
     } catch (error) {
@@ -378,10 +383,11 @@ async function bookAppointment(scheduleId, time, patientData) {
 
     try {
         const body = { schedule_id: scheduleId };
-        if (patientData) {
-            body.child_full_name = patientData.full_name;
-            body.child_oms = patientData.oms;
-        }
+if (patientData) {
+    body.child_full_name = patientData.full_name;
+    body.child_oms = patientData.oms;
+    body.child_birth_year = patientData.birth_year;
+}
 
         const response = await fetch(API_BASE + 'appointments.php?action=create', {
             method: 'POST',
@@ -392,11 +398,12 @@ async function bookAppointment(scheduleId, time, patientData) {
         const data = await response.json();
 
         if (data.success) {
-            alert('Вы успешно записаны на приём!');
-            closeAllModals();
-            // Перерисовываем расписание с актуальным количеством мест
-            renderSchedule();
-        } else {
+    alert('Вы успешно записаны на приём!');
+    closeAllModals();
+    // Перезагружаем расписание с сервера (не из кеша!)
+    state.doctors = [];
+    await loadSpecialties();
+} else {
             alert(data.error || 'Ошибка при записи');
         }
     } catch (error) {
@@ -425,8 +432,12 @@ function updateUserBlock() {
     const userBlock = document.getElementById('userBlock');
     if (!userBlock) return;
 
+    const currentPage = window.location.pathname.split('/').pop();
+    const isContactsPage = (currentPage === 'contacts.html');
+    const contactsBtn = isContactsPage ? '' :
+        '<a href="contacts.html" class="btn btn-login" style="margin-left: 0.5rem;">Контакты</a>';
+
     if (state.currentUser && state.currentUser.id) {
-        const currentPage = window.location.pathname.split('/').pop();
         const isDoctorCabinet = (currentPage === 'doctor-cabinet.html');
         const isPatientCabinet = (currentPage === 'cabinet.html');
 
@@ -436,7 +447,7 @@ function updateUserBlock() {
         } else if (isPatientCabinet) {
             userBlock.innerHTML = '<span style="margin-right: 1rem;">' + state.currentUser.full_name + '</span>' +
                 '<a href="index.php" class="btn btn-login">Главная</a>' +
-                '<a href="contacts.html" class="btn btn-login">Контакты</a>' +
+                contactsBtn +
                 '<button class="btn btn-login" id="logoutBtn">Выйти</button>';
         } else {
             let cabinetLink = 'cabinet.html';
@@ -449,14 +460,13 @@ function updateUserBlock() {
 
             userBlock.innerHTML = '<span style="margin-right: 1rem;">' + state.currentUser.full_name + '</span>' +
                 '<a href="' + cabinetLink + '" class="btn btn-login">' + cabinetText + '</a>' +
-                '<a href="contacts.html" class="btn btn-login">Контакты</a>' +
+                contactsBtn +
                 '<button class="btn btn-login" id="logoutBtn">Выйти</button>';
         }
 
         document.getElementById('logoutBtn').addEventListener('click', logout);
     } else {
-        userBlock.innerHTML = '<button class="btn btn-login" id="loginBtn">Войти</button>' +
-            '<a href="contacts.html" class="btn btn-login" style="margin-left: 0.5rem;">Контакты</a>';
+        userBlock.innerHTML = '<button class="btn btn-login" id="loginBtn">Войти</button>' + contactsBtn;
         document.getElementById('loginBtn').addEventListener('click', function() {
             window.location.href = 'login.html';
         });
@@ -487,6 +497,17 @@ function closeAllModals() {
 }
 
 function setupEventListeners() {
+    // Генерация годов рождения ребёнка (от текущего-6 до 2000)
+const yearSel = document.getElementById('childBirthYear');
+if (yearSel) {
+    const cur = new Date().getFullYear();
+    for (let y = cur - 6; y >= 2000; y--) {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = y;
+        yearSel.appendChild(opt);
+    }
+}
     const specSelect = document.getElementById('specialtySelect');
     if (specSelect) {
         specSelect.addEventListener('change', function(e) {
@@ -546,27 +567,39 @@ function setupEventListeners() {
         });
     }
 
-    const childForm = document.getElementById('childForm');
-    if (childForm) {
-        childForm.addEventListener('submit', function(e) {
-            e.preventDefault();
+const childForm = document.getElementById('childForm');
+if (childForm) {
+    childForm.addEventListener('submit', function(e) {
+        e.preventDefault();
 
-            const fullName = document.getElementById('childFullName').value;
-            const oms = document.getElementById('childOms').value;
+        const nameInput = document.getElementById('childFullName');
+        const omsInput = document.getElementById('childOms');
+        const yearInput = document.getElementById('childBirthYear');
 
-            if (!/^[А-Яа-яЁё\s\-]+$/u.test(fullName)) {
-                document.getElementById('errChildName').textContent = 'Только буквы кириллицы';
-                return;
-            }
-            if (oms.length !== 16) {
-                document.getElementById('errChildOms').textContent = 'Ровно 16 цифр';
-                return;
-            }
+        const fullName = nameInput ? nameInput.value.trim() : '';
+        const oms = omsInput ? omsInput.value.trim() : '';
+        const year = yearInput ? yearInput.value : '';
 
-            closeAllModals();
-            bookAppointment(pendingScheduleId, pendingTime, { full_name: fullName, oms: oms });
-        });
-    }
+        if (!fullName || !/^[А-Яа-яЁё\s\-]+$/u.test(fullName)) {
+            const err = document.getElementById('errChildName');
+            if (err) err.textContent = 'Только буквы кириллицы';
+            return;
+        }
+        if (omsInput && oms.length !== 16) {
+            const err = document.getElementById('errChildOms');
+            if (err) err.textContent = 'Ровно 16 цифр';
+            return;
+        }
+        if (!year) {
+            const err = document.getElementById('errChildYear');
+            if (err) err.textContent = 'Выберите год рождения';
+            return;
+        }
+
+        closeAllModals();
+        bookAppointment(pendingScheduleId, pendingTime, { full_name: fullName, oms: oms, birth_year: year });
+    });
+}
 
     const childFullName = document.getElementById('childFullName');
     if (childFullName) {
@@ -585,6 +618,7 @@ function setupEventListeners() {
             const err = document.getElementById('errChildOms');
             if (err) {
                 err.textContent = (e.target.value.length > 0 && e.target.value.length < 16) ? 'Введено ' + e.target.value.length + ' из 16 цифр' : '';
+            
             }
         });
     }

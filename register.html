@@ -195,13 +195,13 @@
             })
             .then(function(r) { return r.json(); })
             .then(function(data) {
-                if (data.success) {
-                    alert('Регистрация успешна! Добро пожаловать, ' + data.user.full_name);
-                    window.location.href = 'index.php';
-                } else {
-                    alert(data.error);
-                }
-            })
+    if (data.success) {
+        alert('Регистрация успешна! Теперь войдите в систему.');
+        window.location.href = 'login.html';
+    } else {
+        alert(data.error || 'Ошибка регистрации');
+    }
+})
             .catch(function(err) {
                 console.error(err);
                 alert('Ошибка соединения с сервером');

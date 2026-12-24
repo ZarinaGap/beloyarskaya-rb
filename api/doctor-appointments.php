@@ -1,85 +1,88 @@
 <?php
 require_once 'config.php';
 
-$method = $_SERVER['REQUEST_METHOD'];
-$action = $_GET['action'] ?? '';
-
-if ($method === 'GET') {
-    $user_id = requireAuth();
-
-    if (($_SESSION['user_role'] ?? '') !== 'doctor') {
-        respond(['error' => 'Доступ запрещён. Войдите как врач'], 403);
-    }
-
-    $doctor_id = $_SESSION['user_doctor_id'] ?? null;
-
-    if (!$doctor_id) {
-        respond(['error' => 'Врач не привязан к расписанию'], 400);
-    }
-
-    $stmt = $pdo->prepare(
-        "SELECT a.id, a.status, a.created_at,
-                s.slot_date, s.time_start, s.time_end,
-                u.full_name AS patient_name, u.oms_number, u.phone
-         FROM appointments a
-         JOIN schedule s ON a.schedule_id = s.id
-         JOIN users u ON a.user_id = u.id
-         WHERE s.doctor_id = ?
-         ORDER BY s.slot_date DESC, s.time_start DESC"
-    );
-    $stmt->execute([$doctor_id]);
-    $appointments = $stmt->fetchAll();
-
-    respond(['appointments' => $appointments, 'doctor_id' => $doctor_id]);
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
 }
 
-if ($method === 'POST' && $action === 'accept') {
-    $user_id = requireAuth();
+$method = $_SERVER['REQUEST_METHOD'];
 
-    if (($_SESSION['user_role'] ?? '') !== 'doctor') {
-        respond(['error' => 'Доступ запрещён'], 403);
-    }
+// Проверка: только врач
+if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'doctor') {
+    respond(['error' => 'Доступ запрещён'], 403);
+}
 
-    $doctor_id = $_SESSION['user_doctor_id'] ?? null;
+if (!isset($_SESSION['doctor_id'])) {
+    respond(['error' => 'ID врача не определён. Войдите заново.'], 403);
+}
 
-    if (!$doctor_id) {
-        respond(['error' => 'Врач не привязан к расписанию'], 400);
-    }
+$doctor_id = (int)$_SESSION['doctor_id'];
 
-    $input = json_decode(file_get_contents('php://input'), true);
-    $appointment_id = (int)($input['appointment_id'] ?? 0);
+// === Получение записей на дату ===
+if ($method === 'GET' && ($_GET['action'] ?? '') === 'get_appointments') {
+    $date = $_GET['date'] ?? date('Y-m-d');
+
+    $stmt = $pdo->prepare("
+        SELECT a.id, a.status, a.child_name, a.child_oms,
+               u.full_name, u.oms_number, u.phone,
+               s.slot_date, s.time_start, s.time_end
+        FROM appointments a
+        JOIN users u    ON a.user_id = u.id
+        JOIN schedule s ON a.schedule_id = s.id
+        WHERE s.doctor_id = ? AND s.slot_date = ?
+        ORDER BY s.time_start
+    ");
+    $stmt->execute([$doctor_id, $date]);
+    respond(['appointments' => $stmt->fetchAll()]);
+}
+
+// === Отметка "Принят" ===
+if ($method === 'POST') {
+    $data = json_decode(file_get_contents('php://input'), true);
+    $action = $data['action'] ?? '';
+    $appointment_id = (int)($data['appointment_id'] ?? 0);
 
     if (!$appointment_id) {
         respond(['error' => 'Не указана запись'], 400);
     }
 
-    $stmt = $pdo->prepare(
-        "SELECT a.id, a.status, s.slot_date, s.doctor_id 
-         FROM appointments a 
-         JOIN schedule s ON a.schedule_id = s.id 
-         WHERE a.id = ? AND s.doctor_id = ?"
-    );
+    // Проверяем, что запись принадлежит этому врачу
+    $stmt = $pdo->prepare("
+        SELECT a.status, a.schedule_id, s.slot_date
+        FROM appointments a
+        JOIN schedule s ON a.schedule_id = s.id
+        WHERE a.id = ? AND s.doctor_id = ?
+    ");
     $stmt->execute([$appointment_id, $doctor_id]);
-    $appointment = $stmt->fetch();
+    $appt = $stmt->fetch();
 
-    if (!$appointment) {
-        respond(['error' => 'Запись не найдена или не принадлежит врачу'], 404);
+    if (!$appt) {
+        respond(['error' => 'Запись не найдена'], 404);
     }
 
-    if ($appointment['status'] !== 'записан') {
-        respond(['error' => 'Запись уже обработана (статус: ' . $appointment['status'] . ')'], 400);
+    if ($action === 'mark_as_visited') {
+        if ($appt['status'] !== 'booked') {
+            respond(['error' => 'Запись уже не активна'], 400);
+        }
+        if ($appt['slot_date'] > date('Y-m-d')) {
+            respond(['error' => 'Нельзя отметить приём заранее'], 400);
+        }
+        $stmt = $pdo->prepare("UPDATE appointments SET status = 'visited' WHERE id = ?");
+        $stmt->execute([$appointment_id]);
+        respond(['success' => true]);
     }
 
-    $today = date('Y-m-d');
-    if ($appointment['slot_date'] > $today) {
-        respond(['error' => 'Нельзя отметить приём в будущем'], 400);
+    if ($action === 'cancel') {
+        if ($appt['status'] !== 'booked') {
+            respond(['error' => 'Запись уже не активна'], 400);
+        }
+        $stmt = $pdo->prepare("UPDATE appointments SET status = 'cancelled' WHERE id = ?");
+        $stmt->execute([$appointment_id]);
+        $stmt = $pdo->prepare("UPDATE schedule SET booked = GREATEST(booked - 1, 0) WHERE id = ?");
+        $stmt->execute([$appt['schedule_id']]);
+        respond(['success' => true]);
     }
-
-    $stmt = $pdo->prepare("UPDATE appointments SET status = 'принят' WHERE id = ?");
-    $stmt->execute([$appointment_id]);
-
-    respond(['success' => true]);
 }
 
-respond(['error' => 'Неизвестное действие'], 400);
+respond(['error' => 'Неверный запрос'], 400);
 ?>

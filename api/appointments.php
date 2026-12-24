@@ -1,125 +1,135 @@
 <?php
 require_once 'config.php';
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
 
 if ($method === 'GET' && $action === 'my') {
-    $user_id = requireAuth();
+    if (!isset($_SESSION['user_id'])) {
+        respond(['error' => 'Необходимо войти в систему'], 401);
+    }
 
-    $stmt = $pdo->prepare(
-        "SELECT a.id, a.status, a.created_at, a.parent_id,
-                s.slot_date, s.time_start, s.time_end,
-                d.full_name_short, d.specialty, d.department, d.office,
-                u.full_name AS booked_for_name
-         FROM appointments a
-         JOIN schedule s ON a.schedule_id = s.id
-         JOIN doctors d ON s.doctor_id = d.id
-         JOIN users u ON a.user_id = u.id
-         WHERE a.user_id = ? OR a.parent_id = ?
-         ORDER BY s.slot_date DESC, s.time_start DESC"
-    );
-    $stmt->execute([$user_id, $user_id]);
-    $appointments = $stmt->fetchAll();
+    $stmt = $pdo->prepare("
+        SELECT a.id, a.status, a.child_name, a.child_oms,
+               s.slot_date, s.time_start, s.time_end,
+               d.full_name_short AS doctor_name,
+               d.specialty, d.office
+        FROM appointments a
+        JOIN schedule s ON a.schedule_id = s.id
+        JOIN doctors d  ON s.doctor_id = d.id
+        WHERE a.user_id = ?
+        ORDER BY s.slot_date DESC, s.time_start DESC
+    ");
+    $stmt->execute([$_SESSION['user_id']]);
+    respond(['appointments' => $stmt->fetchAll()]);
+}
 
-    respond(['appointments' => $appointments]);
+if ($method === 'POST' && $action === 'cancel') {
+    if (!isset($_SESSION['user_id'])) {
+        respond(['error' => 'Необходимо войти в систему'], 401);
+    }
+
+    $data = json_decode(file_get_contents('php://input'), true);
+    $appointment_id = (int)($data['appointment_id'] ?? 0);
+
+    if (!$appointment_id) {
+        respond(['error' => 'Не указан номер записи'], 400);
+    }
+
+    $stmt = $pdo->prepare("SELECT user_id, schedule_id, status FROM appointments WHERE id = ?");
+    $stmt->execute([$appointment_id]);
+    $appt = $stmt->fetch();
+
+    if (!$appt) {
+        respond(['error' => 'Запись не найдена'], 404);
+    }
+    if ($appt['user_id'] != $_SESSION['user_id']) {
+        respond(['error' => 'Нет доступа к этой записи'], 403);
+    }
+    if ($appt['status'] !== 'booked') {
+        respond(['error' => 'Запись уже не активна'], 400);
+    }
+
+    $stmt = $pdo->prepare("UPDATE appointments SET status = 'cancelled' WHERE id = ?");
+    $stmt->execute([$appointment_id]);
+
+    $stmt = $pdo->prepare("UPDATE schedule SET booked = GREATEST(booked - 1, 0) WHERE id = ?");
+    $stmt->execute([$appt['schedule_id']]);
+
+    respond(['success' => true, 'message' => 'Запись отменена']);
 }
 
 if ($method === 'POST' && $action === 'create') {
-    $user_id = requireAuth();
-
-    $input = json_decode(file_get_contents('php://input'), true);
-    $schedule_id = (int)($input['schedule_id'] ?? 0);
-    $child_full_name = trim($input['child_full_name'] ?? '');
-    $child_oms = trim($input['child_oms'] ?? '');
-
-    if (!$schedule_id) {
-        respond(['error' => 'Не указан слот расписания'], 400);
+    if (!isset($_SESSION['user_id'])) {
+        respond(['error' => 'Необходимо войти в систему'], 401);
     }
 
-    $stmt = $pdo->prepare("SELECT id, total_places, slot_date FROM schedule WHERE id = ?");
+    $data = json_decode(file_get_contents('php://input'), true);
+    $schedule_id = (int)($data['schedule_id'] ?? 0);
+    $child_name  = isset($data['child_full_name']) ? trim($data['child_full_name']) : null;
+    $child_oms   = isset($data['child_oms']) ? trim($data['child_oms']) : null;
+    $child_year  = isset($data['child_birth_year']) ? (int)$data['child_birth_year'] : null;
+
+    if (!$schedule_id) {
+        respond(['error' => 'Не выбран слот'], 400);
+    }
+
+    $stmt = $pdo->prepare("SELECT total_places, booked, doctor_id, slot_date FROM schedule WHERE id = ?");
     $stmt->execute([$schedule_id]);
     $slot = $stmt->fetch();
-
     if (!$slot) {
         respond(['error' => 'Слот не найден'], 404);
     }
 
-    $today = date('Y-m-d', strtotime('-1 day'));
-    if ($slot['slot_date'] < $today) {
-        respond(['error' => 'Нельзя записаться на прошедшую дату'], 400);
+    // === ГЛАВНОЕ: 1 слот = 1 пациент (занято кем угодно) ===
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM appointments WHERE schedule_id = ? AND status = 'booked'");
+    $stmt->execute([$schedule_id]);
+    if ($stmt->fetchColumn() > 0) {
+        respond(['error' => 'Это время уже занято другим пациентом. Выберите другое.'], 400);
     }
 
-    $stmt2 = $pdo->prepare("SELECT COUNT(*) as booked FROM appointments WHERE schedule_id = ? AND status = 'записан'");
-    $stmt2->execute([$schedule_id]);
-    $booked = $stmt2->fetchColumn();
-
-    if ($booked >= $slot['total_places']) {
-        respond(['error' => 'Мест нет'], 409);
-    }
-
-    $actual_user_id = $user_id;
-    $parent_id = null;
-    
-    if ($child_full_name && $child_oms) {
-        if (!preg_match('/^\d{16}$/', $child_oms)) {
-            respond(['error' => 'Полис ребёнка должен содержать 16 цифр'], 400);
+    // Нельзя записаться к одному врачу дважды в один день (на себя)
+    if (!$child_name) {
+        $stmt = $pdo->prepare("
+            SELECT a.id FROM appointments a
+            JOIN schedule s ON a.schedule_id = s.id
+            WHERE a.user_id = ? AND s.doctor_id = ? AND s.slot_date = ? AND a.status = 'booked'
+        ");
+        $stmt->execute([$_SESSION['user_id'], $slot['doctor_id'], $slot['slot_date']]);
+        if ($stmt->fetch()) {
+            respond(['error' => 'Вы уже записаны к этому врачу на этот день.'], 400);
         }
+    }
 
-        $stmt3 = $pdo->prepare("SELECT id FROM users WHERE oms_number = ?");
-        $stmt3->execute([$child_oms]);
-        $existing = $stmt3->fetch();
-
-        if ($existing) {
-            $actual_user_id = $existing['id'];
-        } else {
-            $hash = password_hash($child_oms, PASSWORD_DEFAULT);
-            $stmt3 = $pdo->prepare("INSERT INTO users (full_name, birth_date, oms_number, phone, email, password_hash, role) VALUES (?, '2020-01-01', ?, '', '', ?, 'patient')");
-            $stmt3->execute([$child_full_name, $child_oms, $hash]);
-            $actual_user_id = $pdo->lastInsertId();
+    // Валидация ребёнка + возраст ≥ 6
+    if ($child_name) {
+        if (!preg_match('/^[А-Яа-яЁё\s\-]+$/u', $child_name)) {
+            respond(['error' => 'ФИО ребёнка — только кириллица'], 400);
         }
-        $parent_id = $user_id;
+        if ($child_oms && !preg_match('/^\d{16}$/', $child_oms)) {
+            respond(['error' => 'Полис ОМС ребёнка — ровно 16 цифр'], 400);
+        }
+        $current_year = (int)date('Y');
+        if (!$child_year || $child_year > $current_year - 6 || $child_year < 2000) {
+            respond(['error' => 'Ребёнку должно быть не менее 6 лет'], 400);
+        }
     }
 
-    $stmt4 = $pdo->prepare("SELECT id FROM appointments WHERE user_id = ? AND schedule_id = ? AND status = 'записан'");
-    $stmt4->execute([$actual_user_id, $schedule_id]);
-    if ($stmt4->fetch()) {
-        respond(['error' => 'Этот пациент уже записан на этот слот'], 409);
-    }
+    $stmt = $pdo->prepare("
+        INSERT INTO appointments (user_id, schedule_id, child_name, child_oms, child_birth_year, status)
+        VALUES (?, ?, ?, ?, ?, 'booked')
+    ");
+    $stmt->execute([$_SESSION['user_id'], $schedule_id, $child_name, $child_oms, $child_year]);
 
-    $stmt5 = $pdo->prepare("INSERT INTO appointments (user_id, schedule_id, parent_id, status) VALUES (?, ?, ?, 'записан')");
-    $stmt5->execute([$actual_user_id, $schedule_id, $parent_id]);
+    $stmt = $pdo->prepare("UPDATE schedule SET booked = booked + 1 WHERE id = ?");
+    $stmt->execute([$schedule_id]);
 
-    respond(['success' => true, 'appointment_id' => $pdo->lastInsertId()], 201);
+    respond(['success' => true, 'message' => 'Запись создана']);
 }
 
-if ($method === 'POST' && $action === 'cancel') {
-    $user_id = requireAuth();
-
-    $input = json_decode(file_get_contents('php://input'), true);
-    $appointment_id = (int)($input['appointment_id'] ?? 0);
-
-    if (!$appointment_id) {
-        respond(['error' => 'Не указана запись'], 400);
-    }
-
-    $stmt = $pdo->prepare("SELECT id, status FROM appointments WHERE id = ? AND (user_id = ? OR parent_id = ?)");
-    $stmt->execute([$appointment_id, $user_id, $user_id]);
-    $appointment = $stmt->fetch();
-
-    if (!$appointment) {
-        respond(['error' => 'Запись не найдена'], 404);
-    }
-
-    if ($appointment['status'] === 'отменён') {
-        respond(['error' => 'Запись уже отменена'], 400);
-    }
-
-    $stmt = $pdo->prepare("UPDATE appointments SET status = 'отменён' WHERE id = ?");
-    $stmt->execute([$appointment_id]);
-
-    respond(['success' => true]);
-}
-
-respond(['error' => 'Неизвестное действие'], 400);
+respond(['error' => 'Неверный запрос'], 400);
 ?>
